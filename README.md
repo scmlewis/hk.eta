@@ -1,76 +1,157 @@
-﻿# Train.ETA — Hong Kong Transit Companion
+﻿<div align="center">
 
-A lightweight progressive web app providing near-real-time arrival information for MTR, Light Rail, and selected bus routes in Hong Kong. Built for commuters who need fast, reliable ETAs on the go.
+# Train.ETA
+
+**Hong Kong Transit Arrival Times · 香港實時交通到站時間**
+
+A lightweight Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail**, and **MTR Bus** arrival times in Hong Kong.  
+一款輕量級漸進式網頁應用程式（PWA），提供香港**港鐵**、**輕鐵**及**港鐵巴士**的實時到站時間資訊。
+
+**[▶ Live Demo / 線上體驗](https://scmlewis.github.io/train.eta/)**
+
+[English](#english) · [繁體中文](#繁體中文)
+
+</div>
 
 ---
 
-## Why this exists
+## English
 
-Commuters shouldn't have to open three apps to know when the next train leaves. Train.ETA aggregates live MTR, Light Rail and MTR Bus ETAs with nearby stations in one place.
+### Why Train.ETA?
 
-## Features
+Commuters shouldn't have to juggle multiple apps just to check when the next train or feeder bus leaves. **Train.ETA** brings live MTR, Light Rail, and MTR Bus ETAs together in one fast, mobile-first interface.
 
-- **MTR / Light Rail / Bus ETAs** — live arrival times with platform and destination info
-- **Destination filtering** — filter trains by direction or destination
-- **Favorites** — save frequently used stations for quick access
-- **Nearby stations** — find closest stops using device geolocation (computed locally, never uploaded)
-- **Bilingual** — toggle between English and Traditional Chinese
-- **Adjustable font size** — small / medium / large text options
-- **PWA** — installable with offline caching via Workbox
-- **Auto-refresh** — background data updates every 30 seconds via React Query
+### Key Features
 
-## Tech Stack
+- **MTR, Light Rail & MTR Bus ETAs** — Live arrival times (HKT) with platform, car-length, and destination details
+- **Interchange Line Switching** — Switch between lines directly inside MTR interchange station views
+- **MTR Line Status Overview** — Live line-wide service status indicators (normal, delayed, or special arrangements)
+- **Smart Search & Destination Filters** — Search by station name (EN/TC), station code, or route number, and filter departures by destination
+- **Favorites** — Star frequently used stations for one-tap access (persisted locally)
+- **Nearby Stations (Privacy-First)** — Finds the closest MTR, Light Rail, and Bus stops within 3 km using browser geolocation; all calculations run locally on your device and location data is never uploaded
+- **Bilingual (EN / 繁體中文)** — Instant language switching across the entire interface
+- **Adjustable Font Size** — Small, Medium, and Large text options for comfortable reading
+- **Installable PWA & Auto-Refresh** — Background refresh every 30 seconds via React Query, with Workbox service worker support
 
-| Layer | Library |
-|-------|---------|
+### Tech Stack
+
+| Layer | Technology |
+|-------|------------|
 | Framework | React 19 + TypeScript |
 | Bundler | Vite 7 |
-| State | Zustand (persisted to localStorage) |
-| Data fetching | TanStack React Query |
+| State Management | Zustand (with `localStorage` persistence) |
+| Data Fetching | TanStack React Query |
 | Icons | Lucide React |
-| PWA / SW | vite-plugin-pwa + Workbox |
+| PWA / Offline | `vite-plugin-pwa` + Workbox |
 | Testing | Vitest + Testing Library |
 
-## Getting Started
+### Getting Started
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Scripts
+### Available Scripts
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start dev server |
-| `npm run build` | Type-check + production build to `dist/` |
-| `npm run preview` | Preview production build locally |
-| `npm run lint` | Run ESLint |
-| `npm run test` | Run tests with Vitest |
+| `npm run dev` | Start the local Vite dev server |
+| `npm run build` | Type-check (`tsc -b`) and build for production into `dist/` |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run ESLint across the codebase |
+| `npm run test` | Run Vitest in watch mode |
+| `npm run test:run` | Run the full test suite once |
+| `npm run check:mtr-api` | Run live MTR API smoke check |
 
-## Deployment
+### Data Sources
 
-The app is deployed to GitHub Pages via GitHub Actions. Pushing to `main` triggers an automatic build and deploy.
+Real-time ETA feeds are fetched directly from the Hong Kong Government Open Data APIs (`data.gov.hk`):
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed setup instructions.
+- **MTR**: `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php`
+- **Light Rail**: `https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule`
+- **MTR Bus**: `https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule`
 
-## Data Sources
+### Deployment
 
-ETA data is fetched from the Hong Kong Government open-data APIs:
+Deployed to GitHub Pages via GitHub Actions ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Every push to `main` automatically runs lint, tests, build, and deployment. See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
 
-- MTR: `rt.data.gov.hk/v1/transport/mtr/getSchedule.php`
-- Light Rail: `rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule`
-- Bus: `rt.data.gov.hk/v1/transport/mtr/bus/getSchedule`
+### Contributing & License
 
-## License
+Issues and pull requests are welcome! Released under the **MIT License**.
 
-MIT
-
-## Contributing
-
-Open an issue or submit a pull request — contributions welcome.
-
-**▶ Live demo:** https://scmlewis.github.io/train.eta/
 ---
 
-If this saved you time or gave you an idea, a ⭐ on the repo is appreciated — it helps others find it.
+## 繁體中文
+
+### 簡介
+
+日常通勤無需在多個應用程式之間來回切換。**Train.ETA** 將**港鐵**、**輕鐵**及**港鐵巴士**的實時到站時間整合於一個快速、專為手機體驗設計的介面之中。
+
+### 主要功能
+
+- **港鐵、輕鐵及港鐵巴士實時到站時間** — 顯示香港時間（HKT）預計到站時間、月台編號、輕鐵卡數及終點站資訊
+- **轉車站快速切換路綫** — 於港鐵轉車站頁面內直接切換不同路綫的班次
+- **港鐵路綫服務狀態** — 一覽各條港鐵路綫的實時服務狀態（正常、延誤或特別安排）
+- **快速搜尋與目的地篩選** — 支援中英文站名、車站代碼及路綫編號搜尋，並可按終點站篩選班次
+- **常用車站收藏** — 一鍵收藏常用車站，方便快速查閱（儲存於本機瀏覽器）
+- **附近車站（私隱優先）** — 透過瀏覽器定位尋找 3 公里內最近的港鐵、輕鐵及巴士站；所有計算均於裝置本地完成，定位資料絕不會上傳至伺服器
+- **中英雙語切換（繁體中文 / EN）** — 全介面即時切換語言
+- **字體大小調整** — 提供細、中、大三種字體大小選項
+- **支援 PWA 安裝與自動更新** — 透過 React Query 每 30 秒於背景自動刷新班次，並支援安裝至主畫面
+
+### 技術架構
+
+| 層級 | 使用技術 |
+|------|----------|
+| 前端框架 | React 19 + TypeScript |
+| 建置工具 | Vite 7 |
+| 狀態管理 | Zustand（支援 `localStorage` 本地儲存） |
+| 資料請求與快取 | TanStack React Query |
+| 圖示 | Lucide React |
+| PWA / 離線支援 | `vite-plugin-pwa` + Workbox |
+| 測試框架 | Vitest + Testing Library |
+
+### 本地開發
+
+```bash
+npm install
+npm run dev
+```
+
+### 常用指令
+
+| 指令 | 說明 |
+|------|------|
+| `npm run dev` | 啟動本地開發伺服器 |
+| `npm run build` | 執行 TypeScript 檢查並建置正式版本至 `dist/` |
+| `npm run preview` | 於本地預覽正式建置版本 |
+| `npm run lint` | 執行 ESLint 程式碼檢查 |
+| `npm run test` | 以監聽模式執行 Vitest 單元測試 |
+| `npm run test:run` | 單次執行完整測試套件 |
+| `npm run check:mtr-api` | 執行港鐵即時 API 連線檢查 |
+
+### 資料來源
+
+所有實時到站資料均直接取自香港政府開放數據 API（`data.gov.hk`）：
+
+- **港鐵**：`https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php`
+- **輕鐵**：`https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule`
+- **港鐵巴士**：`https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule`
+
+### 部署方式
+
+本專案透過 GitHub Actions（[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)）自動部署至 GitHub Pages。每次推送至 `main` 分支時，系統會自動執行程式碼檢查、單元測試、建置與發佈。詳情請參閱 [DEPLOYMENT.md](DEPLOYMENT.md)。
+
+### 參與貢獻與授權
+
+歡迎提交 Issue 或 Pull Request 參與改進！本專案採用 **MIT License** 授權。
+
+---
+
+<div align="center">
+
+If this saved you time or gave you an idea, a ⭐ on the repo is appreciated!  
+如果這個工具幫到你節省時間，歡迎給專案一個 ⭐ 支持！
+
+</div>
