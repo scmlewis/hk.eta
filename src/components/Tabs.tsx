@@ -1,7 +1,6 @@
 import { Train, Bus, Star } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { TabId } from '../store/useAppStore';
-import type { TransportMode } from '../types/eta';
 import type { IconComp } from '../types/ui';
 import MtrIcon from './icons/MtrIcon';
 import AboutIcon from './icons/AboutIcon';
@@ -28,7 +27,7 @@ export default function Tabs() {
                     <button
                         key={tab.id}
                         className={`nav-btn ${isActive ? 'active' : ''}`}
-                        onClick={() => setTab(tab.id as TransportMode)}
+                        onClick={() => setTab(tab.id)}
                         style={{
                             color: isActive ? tab.color : 'var(--text-muted)'
                         }}

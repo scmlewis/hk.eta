@@ -13,6 +13,8 @@ export const PERSIST_VERSION = 2;
 // Station codes that were replaced in the MTR feed. Persisted favourites and the
 // last selected station may still carry the old ids, so map them on rehydrate.
 const RETIRED_MTR_STATION_IDS: Record<string, string> = {
+    PEK: 'PRE',
+    SAW: 'SWH',
     LUM: 'LOP',
     SHF: 'SHM',
 };
@@ -36,9 +38,16 @@ export function migratePersistedState(persistedState: unknown): unknown {
     }
 
     if (Array.isArray(state.favoriteStations)) {
+        const seen = new Set<string>();
         next.favoriteStations = state.favoriteStations
             .map(s => migrateStation(s as Station))
-            .filter((s): s is Station => Boolean(s));
+            .filter((s): s is Station => {
+                if (!s) return false;
+                const key = `${s.mode}:${s.id}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
     }
 
     return next;

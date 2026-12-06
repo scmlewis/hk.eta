@@ -41,9 +41,9 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 
         for (const [id, name] of Object.entries(BUS_STOP_NAMES)) {
             if (!id.startsWith(prefix)) continue;
-            const dirMatch = id.match(/-([A-Z])\d/);
+            const dirMatch = id.match(/-(?:n)?([A-Z])\d/i);
             if (!dirMatch) continue;
-            const dir = dirMatch[1];
+            const dir = dirMatch[1].toUpperCase();
             if (!byDir[dir]) byDir[dir] = [];
             byDir[dir].push({ id, name } as StationOption);
         }
@@ -182,11 +182,14 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         // scroll to the newly toggled direction header (helper will retry if layout isn't ready)
         // wait for expand/collapse animation to complete (0.3s) then scroll
         setTimeout(() => {
-            scrollToElement(directionHeaderRefs.current[dir], { behavior: 'smooth' });
+            scrollToElement(directionHeaderRefs.current[`${routeKey}-${dir}`], { behavior: 'smooth' });
         }, 350);
     };
 
+    const prevTabRef = useRef(currentTab);
     useEffect(() => {
+        if (prevTabRef.current === currentTab) return;
+        prevTabRef.current = currentTab;
         setSelectedStation(null);
         setSearchQuery('');
         setExpandedGroup(null);
@@ -233,6 +236,15 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         if (!query) return groups;
 
         return groups.map((g: TransportGroup) => {
+            const gName = g.groupName;
+            const matchesGroupName = typeof gName === 'string'
+                ? gName.toLowerCase().includes(query)
+                : (gName.en.toLowerCase().includes(query) || (gName.tc && gName.tc.includes(query)));
+
+            if (matchesGroupName) {
+                return g;
+            }
+
             return {
                 ...g,
                 stations: g.stations.filter((s: StationOption) => {
@@ -272,9 +284,9 @@ export default function StationList({ currentTab }: { currentTab: string }) {
 
             for (const [id, names] of Object.entries(BUS_STOP_NAMES)) {
                 if (!id.startsWith(prefix)) continue;
-                const dirMatch = id.match(/-([A-Z])\d/);
+                const dirMatch = id.match(/-(?:n)?([A-Z])\d/i);
                 if (!dirMatch) continue;
-                const dir = dirMatch[1];
+                const dir = dirMatch[1].toUpperCase();
                 if (!allByDir[dir]) allByDir[dir] = [];
                 allByDir[dir].push({ id, name: names } as StationOption);
             }
@@ -508,6 +520,20 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         return () => { refetchersRef.current = refetchersRef.current.filter(f => f !== fn); };
     }, []);
 
+    // Build a bilingual Station object so language switches update headings and favourites
+    const toStation = (station: StationOption, mode: Station['mode']): Station => {
+        if (typeof station.name === 'string') {
+            return { id: station.id, name: station.name, line: station.line, mode };
+        }
+        return {
+            id: station.id,
+            name: station.name.en,
+            nameTc: station.name.tc,
+            line: station.line,
+            mode,
+        };
+    };
+
     // Resolve a station's display name respecting TC and the nameTc field (set by geolocation)
     const resolveStationName = (station: Station | StationOption) => {
         if (language === 'TC' && 'nameTc' in station && station.nameTc) return station.nameTc;
@@ -560,6 +586,8 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                         <span className="live-dot" aria-label={language === 'TC' ? '即時數據' : 'Live data'} title={language === 'TC' ? '即時數據' : 'Live data'} />
                         {stationLastUpdated && <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 600 }}>{(language === 'TC' ? '更新: ' : 'Last Updated: ')}{stationLastUpdated}</span>}
                         <button
+                            type="button"
+                            aria-label={language === 'TC' ? '重新整理到站時間' : 'Refresh arrival times'}
                             className="refresh-btn"
                             onClick={() => { refetchersRef.current.forEach(fn => { try { fn(); } catch (err) { console.error('Refetch failed:', err); } }); }}
                             style={{ width: '38px', height: '38px', borderRadius: '12px' }}
@@ -569,7 +597,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                     </div>
                 </div>
                 <EtaDisplay
-                    key={`${station.mode || currentTab}-${station.id}`}
+                    key={`${station.mode || currentTab}-${station.id}-${station.line || ''}`}
                     stationId={station.id}
                     stationName={resolveStationName(station)}
                     line={station.line}
@@ -636,29 +664,35 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                     {grouped[mode].map(station => {
                                         const nameStr = resolveStationName(station);
                                         return (
-                                            <button
-                                                type="button"
-                                                role="option"
-                                                aria-label={nameStr}
+                                            <div
                                                 key={`${station.id}-${station.mode}`}
                                                 className="station-row"
-                                                onClick={() => {
-                                                    setReturnAnchorGroupKey(null);
-                                                    setSelectedStation(station);
-                                                }}
                                                 style={{
-                                                    width: '100%', padding: '0.75rem 1.15rem', minHeight: '44px',
-                                                    display: 'flex', alignItems: 'center', gap: '0.85rem',
-                                                    textAlign: 'left', transition: 'background 0.2s',
-                                                    border: 'none', background: 'transparent', color: 'white', cursor: 'pointer',
+                                                    width: '100%', padding: '0 0.75rem 0 0', minHeight: '44px',
+                                                    display: 'flex', alignItems: 'center',
                                                     borderBottom: '1px solid rgba(255,255,255,0.03)',
                                                 }}
                                             >
-                                                <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${modeColor}` }}></div>
-                                                <span style={{ fontSize: '0.95rem', fontWeight: 600, flex: 1 }}>{nameStr}</span>
-                                                {station.line && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', flexShrink: 0 }}>{station.line}</span>}
+                                                <button
+                                                    type="button"
+                                                    aria-label={nameStr}
+                                                    onClick={() => {
+                                                        setReturnAnchorGroupKey(null);
+                                                        setSelectedStation(station);
+                                                    }}
+                                                    style={{
+                                                        flex: 1, padding: '0.75rem 0.5rem 0.75rem 1.15rem', minHeight: '44px',
+                                                        display: 'flex', alignItems: 'center', gap: '0.85rem',
+                                                        textAlign: 'left', transition: 'background 0.2s',
+                                                        border: 'none', background: 'transparent', color: 'white', cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${modeColor}` }}></div>
+                                                    <span style={{ fontSize: '0.95rem', fontWeight: 600, flex: 1 }}>{nameStr}</span>
+                                                    {station.line && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', flexShrink: 0 }}>{station.line}</span>}
+                                                </button>
                                                 <StarToggle station={station} />
-                                            </button>
+                                            </div>
                                         );
                                     })}
                                 </div>
@@ -839,6 +873,42 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 const dyn = dynamicStops[dynamicKey];
                                 
                                 if (currentTab === 'BUS') {
+                                    // When searching, render the already-filtered static stops immediately
+                                    // instead of blocking on `expandedGroup`-gated live fetches.
+                                    if (searchQuery.trim()) {
+                                        return (
+                                            <div style={{ background: 'rgba(0,0,0,0.2)', padding: '0.2rem 0' }}>
+                                                {group.stations.map((station, idx) => {
+                                                    const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
+                                                    const stationObj = toStation(station, 'BUS');
+                                                    return (
+                                                        <div
+                                                            key={`${station.id}-${idx}`}
+                                                            className="station-row"
+                                                            style={{ width: '100%', padding: '0 0.75rem 0 0', minHeight: '40px', display: 'flex', alignItems: 'center' }}
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                role="option"
+                                                                aria-selected={false}
+                                                                aria-label={nameStr}
+                                                                onClick={() => {
+                                                                    setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                                    setSelectedStation(stationObj);
+                                                                }}
+                                                                style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                            >
+                                                                <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
+                                                                <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                            </button>
+                                                            <StarToggle station={stationObj} />
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        );
+                                    }
+
                                     if (!dyn) {
                                         return (
                                             <div style={{ padding: '1rem 2.45rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
@@ -851,26 +921,31 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                     if (dyn.stations && dyn.stations.length > 0) {
                                         return (
                                             <div style={{ background: 'rgba(0,0,0,0.2)', padding: '0.2rem 0' }}>
-                                                {dyn.stations.map((station) => {
+                                                {dyn.stations.map((station, idx) => {
                                                     const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
-                                                    const stationForFav: Station = { id: station.id, name: nameStr, mode: 'BUS' };
+                                                    const stationObj = toStation(station, 'BUS');
                                                     return (
-                                                        <button
-                                                            type="button"
-                                                            role="option"
-                                                            aria-label={nameStr}
-                                                            key={station.id}
+                                                        <div
+                                                            key={`${station.id}-${idx}`}
                                                             className="station-row"
-                                                            onClick={() => {
-                                                                setReturnAnchorGroupKey(getGroupKey(group.groupName));
-                                                                setSelectedStation({ id: station.id, name: nameStr, mode: 'BUS' });
-                                                            }}
-                                                            style={{ width: '100%', padding: '0.6rem 1.15rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                            style={{ width: '100%', padding: '0 0.75rem 0 0', minHeight: '40px', display: 'flex', alignItems: 'center' }}
                                                         >
-                                                            <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                            <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
-                                                            <StarToggle station={stationForFav} />
-                                                        </button>
+                                                            <button
+                                                                type="button"
+                                                                role="option"
+                                                                aria-selected={false}
+                                                                aria-label={nameStr}
+                                                                onClick={() => {
+                                                                    setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                                    setSelectedStation(stationObj);
+                                                                }}
+                                                                style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                            >
+                                                                <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
+                                                                <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                            </button>
+                                                            <StarToggle station={stationObj} />
+                                                        </div>
                                                     );
                                                 })}
                                             </div>
@@ -887,24 +962,29 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 } else {
                                     if (!dyn) return group.stations.map((station) => {
                                         const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
-                                        const stationForFav: Station = { id: station.id, name: nameStr, line: station.line, mode: currentTab as Station['mode'] };
+                                        const stationObj = toStation(station, currentTab as Station['mode']);
                                         return (
-                                            <button
-                                                type="button"
-                                                role="option"
-                                                aria-label={nameStr}
+                                            <div
                                                 key={station.id}
                                                 className="station-row"
-                                                onClick={() => {
-                                                    setReturnAnchorGroupKey(getGroupKey(group.groupName));
-                                                    setSelectedStation({ id: station.id, name: nameStr, line: station.line, mode: currentTab as Station['mode'] });
-                                                }}
-                                                style={{ width: '100%', padding: '0.75rem 1.15rem 0.75rem 2.45rem', minHeight: '44px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                style={{ width: '100%', padding: '0 0.75rem 0 0', minHeight: '44px', display: 'flex', alignItems: 'center' }}
                                             >
-                                                <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                <span style={{ fontSize: '0.95rem', fontWeight: 600, flex: 1 }}>{nameStr}</span>
-                                                <StarToggle station={stationForFav} />
-                                            </button>
+                                                <button
+                                                    type="button"
+                                                    role="option"
+                                                    aria-selected={false}
+                                                    aria-label={nameStr}
+                                                    onClick={() => {
+                                                        setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                        setSelectedStation(stationObj);
+                                                    }}
+                                                    style={{ flex: 1, padding: '0.75rem 0.5rem 0.75rem 2.45rem', minHeight: '44px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                >
+                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
+                                                    <span style={{ fontSize: '0.95rem', fontWeight: 600, flex: 1 }}>{nameStr}</span>
+                                                </button>
+                                                <StarToggle station={stationObj} />
+                                            </div>
                                         );
                                     });
                                 }
@@ -939,23 +1019,29 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                         </div>
                                                     );
                                                 }
+                                                const stationObj = toStation(station, 'BUS');
                                                 return (
-                                                    <button
-                                                        type="button"
-                                                        role="option"
-                                                        aria-label={nameStr}
+                                                    <div
                                                         key={station.id}
                                                         className="station-row"
+                                                        style={{ width: '100%', padding: '0 0.75rem 0 0', minHeight: '40px', display: 'flex', alignItems: 'center' }}
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            role="option"
+                                                            aria-selected={false}
+                                                            aria-label={nameStr}
                                                             onClick={() => {
                                                                 setReturnAnchorGroupKey(getGroupKey(group.groupName));
-                                                                setSelectedStation({ id: station.id, name: nameStr, mode: 'BUS' });
+                                                                setSelectedStation(stationObj);
                                                             }}
-                                                        style={{ width: '100%', padding: '0.6rem 1.15rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
-                                                    >
-                                                        <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                        <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
-                                                        <StarToggle station={{ id: station.id, name: nameStr, mode: 'BUS' }} />
-                                                    </button>
+                                                            style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                        >
+                                                            <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
+                                                            <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                        </button>
+                                                        <StarToggle station={stationObj} />
+                                                    </div>
                                                 );
                                             })}
                                         </div>
@@ -980,7 +1066,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                             <button
                                                 type="button"
                                                 className="direction-header"
-                                                ref={el => { if (el) directionHeaderRefs.current[d] = el; }}
+                                                ref={el => { if (el) directionHeaderRefs.current[`${key}-${d}`] = el; }}
                                                 onClick={() => toggleDirection(key, d)}
                                                 style={{ width: '100%', padding: '0.65rem 1.15rem 0.65rem 2.45rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: isOpen ? 'rgba(255,255,255,0.02)' : 'transparent', border: 'none', color: 'white', cursor: 'pointer', transition: 'background 0.2s' }}
                                                 aria-expanded={isOpen}
@@ -1011,23 +1097,29 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                                 </div>
                                                             );
                                                         }
+                                                        const stationObj = toStation(station, 'BUS');
                                                         return (
-                                                            <button
-                                                                type="button"
-                                                                role="option"
-                                                                aria-label={nameStr}
+                                                            <div
                                                                 key={station.id}
                                                                 className="station-row"
-                                                                onClick={() => {
-                                                                    setReturnAnchorGroupKey(getGroupKey(group.groupName));
-                                                                    setSelectedStation({ id: station.id, name: nameStr, mode: 'BUS' });
-                                                                }}
-                                                                style={{ width: '100%', padding: '0.6rem 1.15rem 0.6rem 3.2rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                                style={{ width: '100%', padding: '0 0.75rem 0 0', minHeight: '40px', display: 'flex', alignItems: 'center' }}
                                                             >
-                                                                <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                                <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
-                                                                <StarToggle station={{ id: station.id, name: nameStr, mode: 'BUS' }} />
-                                                            </button>
+                                                                <button
+                                                                    type="button"
+                                                                    role="option"
+                                                                    aria-selected={false}
+                                                                    aria-label={nameStr}
+                                                                    onClick={() => {
+                                                                        setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                                        setSelectedStation(stationObj);
+                                                                    }}
+                                                                    style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 3.2rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                                >
+                                                                    <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
+                                                                    <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                                </button>
+                                                                <StarToggle station={stationObj} />
+                                                            </div>
                                                         );
                                                     })}
                                                 </div>

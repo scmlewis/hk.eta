@@ -5,7 +5,7 @@ export interface ETA {
     platform?: string;
     tti?: string; // Original raw time string (e.g. "3 mins")
     ttiMinutes?: number | null; // Parsed minutes as number when available (0,1,2...)
-    status?: 'DEPARTING'|'DEPARTED'|'IN_SERVICE'|'SCHEDULED'|'UNKNOWN';
+    status?: 'ARRIVING'|'DEPARTING'|'DEPARTED'|'IN_SERVICE'|'SCHEDULED'|'UNKNOWN';
     routeNo?: string;
     trainLength?: number;
     isScheduled?: boolean;

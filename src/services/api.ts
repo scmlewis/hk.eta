@@ -4,6 +4,27 @@ import type { RawMTRResponse, RawMTRTrain, RawLRTResponse, RawLRTPlatform, RawLR
 
 const API_TIMEOUT = 10000;
 
+const HKT_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Hong_Kong',
+};
+
+function formatHKT(date: Date): string {
+    return date.toLocaleTimeString('en-GB', HKT_TIME_OPTIONS);
+}
+
+/** Parses an HKT timestamp string like "2026-12-06 15:17:00" explicitly as UTC+8. */
+function parseHKTTimestamp(ts?: string): Date | null {
+    if (!ts) return null;
+    const trimmed = String(ts).trim();
+    const iso = trimmed.includes('T') ? trimmed : trimmed.replace(' ', 'T');
+    const withOffset = /[zZ]|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}+08:00`;
+    const parsed = new Date(withOffset);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 const LEGACY_MTR_STATION_ALIASES: Record<string, string> = {
     PEK: 'PRE',
     SAW: 'SWH',
@@ -162,21 +183,15 @@ export function normalizeLRT(data: RawLRTResponse, lang: 'EN' | 'TC' = 'EN'): { 
                         ttiMinutes = mins;
                         status = mins === 0 ? 'DEPARTING' : 'IN_SERVICE';
                         if (mins > 0) {
-                            // Use API system_time as the clock base so the computed HH:MM
+                            // Use API system_time as the clock base in HKT so the computed HH:MM
                             // stays consistent with Hong Kong time regardless of device timezone.
-                            const base = systemTime
-                                ? new Date(String(systemTime).replace(' ', 'T'))
-                                : new Date();
-                            const arrival = new Date((Number.isNaN(base.getTime()) ? new Date() : base).getTime() + mins * 60_000);
-                            absTime = arrival.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+                            const base = parseHKTTimestamp(systemTime) ?? new Date();
+                            const arrival = new Date(base.getTime() + mins * 60_000);
+                            absTime = formatHKT(arrival);
                         } else {
                             // Departing (0 min): use API system_time as the clock reference (option B)
-                            const base = systemTime
-                                ? new Date(String(systemTime).replace(' ', 'T'))
-                                : new Date();
-                            if (!Number.isNaN(base.getTime())) {
-                                absTime = base.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-                            }
+                            const base = parseHKTTimestamp(systemTime) ?? new Date();
+                            absTime = formatHKT(base);
                         }
                     }
                 } else {
@@ -186,19 +201,19 @@ export function normalizeLRT(data: RawLRTResponse, lang: 'EN' | 'TC' = 'EN'): { 
                         absTime = dtMatch[1];
                         status = 'IN_SERVICE';
                     }
-                    // detect textual departing/departed cases (English & some Chinese tokens)
-                    // Also treat bare "-" or "--" returned by the API as a departing/unknown signal
-                    const departMatch = raw.match(/departing|departed|即將|已離開|即將開出/i);
+                    // Detect arriving before departing so TC "即將抵達" is not misclassified as departing.
+                    const arriveMatch = raw.match(/arriving|即將抵達|正在抵站/i);
+                    const departMatch = raw.match(/departing|departed|即將開出|已離開/i);
                     const isDash = /^-+$/.test(raw);
-                    if (departMatch || isDash) {
+                    if (arriveMatch) {
+                        status = 'ARRIVING';
+                        const base = parseHKTTimestamp(systemTime) ?? new Date();
+                        absTime = formatHKT(base);
+                    } else if (departMatch || isDash) {
                         status = 'DEPARTING';
                         // Use API system_time as the reference clock (option B) when available
-                        const base = systemTime
-                            ? new Date(String(systemTime).replace(' ', 'T'))
-                            : new Date();
-                        if (!Number.isNaN(base.getTime())) {
-                            absTime = base.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-                        }
+                        const base = parseHKTTimestamp(systemTime) ?? new Date();
+                        absTime = formatHKT(base);
                     }
                 }
 
@@ -238,21 +253,40 @@ export function normalizeBus(data: RawBusResponse, lang: 'EN' | 'TC' = 'EN'): (E
         data.busStop.forEach((stop: RawBusStop) => {
             if (stop.bus && Array.isArray(stop.bus)) {
                 allBusEtas = [...allBusEtas, ...stop.bus.map((b: RawBusEntry, idx: number) => {
+                    // Prefer departureTimeInSecond, falling back to arrivalTimeInSecond for intermediate stops.
+                    const rawSecs = (b.departureTimeInSecond !== undefined && b.departureTimeInSecond !== null && String(b.departureTimeInSecond).trim() !== '')
+                        ? b.departureTimeInSecond
+                        : b.arrivalTimeInSecond;
                     // Clamp to 0 so overdue/negative values don't produce a past absolute time.
-                    const departureSecs = Math.max(0, parseInt(String(b.departureTimeInSecond), 10) || 0);
+                    const departureSecs = Math.max(0, parseInt(String(rawSecs), 10) || 0);
                     const arrivalDate = new Date(now.getTime() + departureSecs * 1000);
-                    const absTime = arrivalDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+                    const absTime = formatHKT(arrivalDate);
 
                     // Prioritize b.destCh/b.destEn if available, otherwise fallback to data.routeName
                     const destination = isTC
                         ? (b.destCh || data.routeName)
                         : (b.destEn || data.routeName);
 
+                    const rawText = (b.departureTimeText || b.arrivalTimeText || '').trim();
+                    const normalizedTti = rawText
+                        ? rawText
+                            .replace(/\s*minutes?\b/gi, ' min')
+                            .replace(/\s*分鐘/g, isTC ? ' 分鐘' : ' min')
+                        : undefined;
+
+                    let status: ETA['status'] = undefined;
+                    if (/arriving|less than a minute|即將抵達/i.test(rawText)) {
+                        status = 'ARRIVING';
+                    } else if (/departing|departed|即將開出|已離開/i.test(rawText) || /^0\s*(min|mins|分鐘)$/i.test(normalizedTti ?? '')) {
+                        status = 'DEPARTING';
+                    }
+
                     return {
                         id: `bus-${stop.busStopId}-${b.busId || idx}`,
                         destination: destination ?? '',
                         time: absTime,
-                        tti: b.departureTimeText?.replace(' minutes', ' min').replace(' Minute', ' min').replace(' 分鐘', isTC ? ' 分鐘' : ' min'),
+                        tti: normalizedTti,
+                        ...(status ? { status } : {}),
                         platform: stop.busStopId,
                         stopId: stop.busStopId ?? '',
                         isScheduled: b.isScheduled === '1'

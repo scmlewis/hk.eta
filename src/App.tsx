@@ -21,7 +21,7 @@ function App() {
   const { currentTab, fontSize, language } = useAppStore();
 
   useEffect(() => {
-    document.documentElement.style.fontSize = FONT_SIZE_MAP[fontSize];
+    document.documentElement.style.fontSize = FONT_SIZE_MAP[fontSize] ?? FONT_SIZE_MAP.default;
   }, [fontSize]);
 
   useEffect(() => {

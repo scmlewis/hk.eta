@@ -1,4 +1,4 @@
-import { Search, ChevronLeft } from 'lucide-react';
+import { Search, ChevronLeft, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import TrainEtaIcon from './icons/TrainEtaIcon';
 
@@ -56,9 +56,14 @@ export default function Header() {
 
             {!selectedStation && (currentTab === 'MTR' || currentTab === 'LRT' || currentTab === 'BUS') && (
                 <div style={{ position: 'relative', width: '100%' }}>
-                    <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                    <Search size={15} aria-hidden="true" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
                     <input
                         type="text"
+                        aria-label={
+                            currentTab === 'MTR' ? (isTC ? '搜尋港鐵車站' : 'Search MTR Station') :
+                                currentTab === 'LRT' ? (isTC ? '搜尋輕鐵路綫/車站' : 'Search LRT Route/Station') :
+                                    (isTC ? '搜尋巴士路綫' : 'Search Bus Route')
+                        }
                         placeholder={
                             currentTab === 'MTR' ? (isTC ? '搜尋港鐵車站' : 'Search MTR Station') :
                                 currentTab === 'LRT' ? (isTC ? '搜尋輕鐵路綫/車站' : 'Search LRT Route/Station') :
@@ -66,8 +71,18 @@ export default function Header() {
                         }
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        style={{ width: '100%', padding: '0.45rem 0.75rem 0.45rem 2.22rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'white', fontSize: '0.9rem', outline: 'none' }}
+                        style={{ width: '100%', padding: searchQuery ? '0.45rem 2.2rem 0.45rem 2.22rem' : '0.45rem 0.75rem 0.45rem 2.22rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'white', fontSize: '0.9rem' }}
                     />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            aria-label={isTC ? '清除搜尋' : 'Clear search'}
+                            onClick={() => setSearchQuery('')}
+                            style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: '50%' }}
+                        >
+                            <X size={15} />
+                        </button>
+                    )}
                 </div>
             )}
         </header>

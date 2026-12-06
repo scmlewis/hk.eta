@@ -181,11 +181,24 @@ export function findNearestStations(
 ): NearbyStationGroups {
     const all = buildCandidates(userLat, userLng);
 
-    const pick = (mode: 'MTR' | 'LRT' | 'BUS') =>
-        all
+    const pick = (mode: 'MTR' | 'LRT' | 'BUS') => {
+        const sorted = all
             .filter((s) => s.mode === mode && s.distanceKm <= NEARBY_THRESHOLD_KM)
-            .sort((a, b) => a.distanceKm - b.distanceKm)
-            .slice(0, limitPerMode);
+            .sort((a, b) => a.distanceKm - b.distanceKm);
+
+        // Deduplicate physical stations/stops so interchange stations or multi-route LRT stops
+        // don't consume all nearby slots (EtaDisplay already shows interchange lines / all LRT routes).
+        const seen = new Set<string>();
+        const unique: NearbyStation[] = [];
+        for (const entry of sorted) {
+            const dedupeKey = mode === 'LRT' ? entry.name : entry.id;
+            if (seen.has(dedupeKey)) continue;
+            seen.add(dedupeKey);
+            unique.push(entry);
+            if (unique.length >= limitPerMode) break;
+        }
+        return unique;
+    };
 
     return {
         MTR: pick('MTR'),

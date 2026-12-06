@@ -50,6 +50,8 @@ export interface RawLRTResponse {
 // Minimal Bus response shape used by normalizeBus/fetchRouteStops
 export interface RawBusEntry {
     busId?: string | number;
+    arrivalTimeInSecond?: string | number;
+    arrivalTimeText?: string;
     departureTimeInSecond?: string | number;
     departureTimeText?: string;
     destEn?: string;

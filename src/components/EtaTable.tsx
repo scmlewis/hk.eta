@@ -69,12 +69,14 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                 const isDeparting =
                                     eta.status === 'DEPARTING' ||
                                     eta.ttiMinutes === 0 ||
-                                    eta.tti === '0 min' || eta.tti === '0 mins' ||
-                                    /departing|departed|即將|已離開/i.test(eta.tti ?? '');
+                                    /^0\s*(min|mins|分鐘)$/i.test(eta.tti?.trim() ?? '') ||
+                                    /departing|departed|即將開出|已離開/i.test(eta.tti ?? '');
                                 const isArriving =
                                     !isDeparting && (
+                                        eta.status === 'ARRIVING' ||
                                         eta.ttiMinutes === 1 ||
-                                        eta.tti === '1 min' || eta.tti === '1 mins'
+                                        /^1\s*(min|mins|分鐘)$/i.test(eta.tti?.trim() ?? '') ||
+                                        /arriving|less than a min|即將抵達/i.test(eta.tti ?? '')
                                     );
                                 const hasTtiMinutes = typeof eta.ttiMinutes === 'number' && eta.ttiMinutes > 0;
                                 // Truncate MTR full datetimes to HH:MM; undefined for relative strings

@@ -130,12 +130,12 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
 
     const busDirectionLabel = useMemo(() => {
         if (effectiveTab !== 'BUS' || !stationId) return undefined;
-        const match = stationId.match(/^([^-]+)-([A-Z])/);
+        const match = normalizeStopId(stationId).match(/^([^-]+)-([A-Z])/);
         if (!match) return undefined;
         const [, route, dir] = match;
         const prefix = `${route}-${dir}`;
         const stops = Object.entries(BUS_STOP_NAMES)
-            .filter(([k]) => k.startsWith(prefix))
+            .filter(([k]) => normalizeStopId(k).startsWith(prefix))
             .sort(([a], [b]) => a.localeCompare(b));
         if (!stops.length) return undefined;
         const lastName = stops[stops.length - 1][1];
@@ -144,8 +144,9 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
 
     const resolvedStationName = useMemo(() => {
         // First, try to get the bilingual name from the store's selectedStation
-        if (selectedStation && selectedStation.name) {
-            return resolveName(selectedStation.name);
+        if (selectedStation) {
+            if (lang === 'tc' && selectedStation.nameTc) return selectedStation.nameTc;
+            if (selectedStation.name) return resolveName(selectedStation.name);
         }
         // Fall back to the prop for bus stops or when no selectedStation
         if (effectiveTab === 'BUS' && stationId) {
@@ -170,11 +171,12 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
         } else if (effectiveTab === 'LRT' && isLRTData(data)) {
             allDests = [...new Set(data.flatMap(p => p.etas).map(e => e.destination))];
         } else if (effectiveTab === 'BUS' && isBusData(data)) {
-            allDests = [...new Set(data.map(e => e.destination))];
+            const stopEtas = data.filter(e => normalizeStopId(e.stopId) === normalizeStopId(stationId));
+            allDests = [...new Set(stopEtas.map(e => e.destination).filter(Boolean))];
         }
 
         return allDests.sort();
-    }, [data, effectiveTab, lang]);
+    }, [data, effectiveTab, lang, stationId]);
 
     // ⚠️ ALL hooks must be above any early returns (Rules of Hooks)
 
@@ -216,7 +218,8 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
                     : isEarlyMorning
                         ? (lang === 'tc' ? '港鐵服務尚未開始。首班車約於上午 06:00 開出。' : 'MTR service has not started yet. First trains depart around 06:00 AM.')
                         : (lang === 'tc' ? '港鐵服務現已結束。明早首班車約於上午 06:00 開出。' : 'MTR service has ended for the day. First trains tomorrow depart around 06:00 AM.');
-                const alertUrl = data.serviceStatus?.alertUrl;
+                const rawAlertUrl = data.serviceStatus?.alertUrl;
+                const safeAlertUrl = rawAlertUrl && /^https?:\/\//i.test(rawAlertUrl) ? rawAlertUrl : undefined;
                 return (
                     <div className="glass-card animate-fade-in" style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
                         <div style={{ fontSize: '1.1rem', marginBottom: '0.3rem' }}>
@@ -225,8 +228,8 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
                         <div style={{ fontSize: '0.85rem', maxWidth: '280px', margin: '0 auto', lineHeight: '1.5' }}>
                             {offlineMessage}
                         </div>
-                        {alertUrl && (
-                            <a href={alertUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '0.75rem', fontSize: '0.82rem', color: '#60a5fa', textDecoration: 'underline' }}>
+                        {safeAlertUrl && (
+                            <a href={safeAlertUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '0.75rem', fontSize: '0.82rem', color: '#60a5fa', textDecoration: 'underline' }}>
                                 {lang === 'tc' ? '更多資訊' : 'More info'}
                             </a>
                         )}
@@ -292,7 +295,8 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
         }
 
         if (effectiveTab === 'LRT' && Array.isArray(data)) {
-            if (data.length === 0) return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
+            const totalLrtEtas = (data as LRTResponse).reduce((acc, p) => acc + (p.etas?.length ?? 0), 0);
+            if (data.length === 0 || totalLrtEtas === 0) return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
             
             const selectedDest = selectedFilterIndex !== null ? destinations[selectedFilterIndex] : null;
 
@@ -315,9 +319,13 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
         if (effectiveTab === 'BUS' && isBusData(data)) {
             if (data.length === 0) return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
 
-            const filteredBusEtas = data
-                .filter((eta) => normalizeStopId(eta.stopId) === normalizeStopId(stationId))
-                .slice(0, 5);
+            const stopBusEtas = data.filter((eta) => normalizeStopId(eta.stopId) === normalizeStopId(stationId));
+            if (stopBusEtas.length === 0) {
+                return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
+            }
+
+            const selectedDest = selectedFilterIndex !== null ? destinations[selectedFilterIndex] : null;
+            const filteredBusEtas = (selectedDest ? stopBusEtas.filter(e => e.destination === selectedDest) : stopBusEtas).slice(0, 5);
 
             if (filteredBusEtas.length === 0) return <NoMatchCard lang={lang} />;
             const liveDestinations = [...new Set(filteredBusEtas.map((eta) => eta.destination).filter(Boolean))];

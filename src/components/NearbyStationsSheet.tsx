@@ -1,20 +1,32 @@
-import { X, RefreshCw } from 'lucide-react';
+import { useEffect, useCallback } from 'react';
+import { X, RefreshCw, MapPin } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import NearbyStations from './NearbyStations';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
 
 export default function NearbyStationsSheet() {
-    const { isBottomSheetOpen, setIsBottomSheetOpen, nearbyStations, clearNearbyStations, isLocating, setIsLocating, setNearbyStations, setLocationError } = useAppStore();
+    const { isBottomSheetOpen, setIsBottomSheetOpen, nearbyStations, clearNearbyStations, isLocating, setIsLocating, setNearbyStations, locationError, setLocationError } = useAppStore();
     const isTC = useAppStore((state) => state.language === 'TC');
+
+    const handleClose = useCallback(() => {
+        setIsBottomSheetOpen(false);
+        clearNearbyStations();
+    }, [setIsBottomSheetOpen, clearNearbyStations]);
+
+    useEffect(() => {
+        if (!isBottomSheetOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') handleClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isBottomSheetOpen, handleClose]);
 
     if (!isBottomSheetOpen || !nearbyStations) {
         return null;
     }
 
-    const handleClose = () => {
-        setIsBottomSheetOpen(false);
-        clearNearbyStations();
-    };
+    const totalCount = nearbyStations.MTR.length + nearbyStations.LRT.length + nearbyStations.BUS.length;
 
     const handleRefresh = async () => {
         if (isLocating) return;
@@ -51,6 +63,9 @@ export default function NearbyStationsSheet() {
 
             {/* Bottom Sheet */}
             <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={isTC ? '附近車站' : 'Nearby Stations'}
                 style={{
                     position: 'fixed',
                     bottom: 0,
@@ -151,7 +166,24 @@ export default function NearbyStationsSheet() {
                         flex: 1,
                     }}
                 >
-                    <NearbyStations stations={nearbyStations} />
+                    {locationError && (
+                        <div role="alert" style={{ marginBottom: '0.75rem', padding: '0.6rem 0.85rem', borderRadius: '10px', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', fontSize: '0.82rem' }}>
+                            {locationError}
+                        </div>
+                    )}
+                    {totalCount > 0 ? (
+                        <NearbyStations stations={nearbyStations} />
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                            <MapPin size={24} style={{ opacity: 0.7 }} />
+                            <p style={{ margin: 0, fontWeight: 600, color: 'var(--text-color)' }}>
+                                {isTC ? '附近 3 公里內沒有車站' : 'No stations within 3 km'}
+                            </p>
+                            <p style={{ margin: 0, fontSize: '0.82rem' }}>
+                                {isTC ? '請移動位置後按重新整理再試。' : 'Try moving closer or tapping refresh to check again.'}
+                            </p>
+                        </div>
+                    )}
                 </div>
             </div>
         </>
