@@ -1,0 +1,630 @@
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeftRight, ChevronDown, ChevronUp, Loader2, LocateFixed, RotateCw, Star } from 'lucide-react';
+import { useAppStore, getStationFavoriteKey, type ActiveBusRoute } from '../store/useAppStore';
+import { OPERATORS } from '../constants/operators';
+import { QUERY_CONFIG } from '../constants/config';
+import { getKmbStopsForRoute, loadKmbRoutes } from '../services/kmbCatalog';
+import { fetchKmbEta } from '../services/kmbApi';
+import { fetchCtbRouteStops, fetchCtbEta } from '../services/ctbApi';
+import { fetchGmbRouteVariants, fetchGmbRouteStops, fetchGmbEta } from '../services/gmbApi';
+import { fetchNlbRouteStops, fetchNlbEta, loadNlbRoutes } from '../services/nlbApi';
+import { fetchMergedJointEta } from '../services/jointBusEta';
+import { getCurrentPosition, haversineDistanceKm } from '../utils/geolocation';
+import { formatEnglishTransitName } from '../utils/text';
+import type { ETA, Station } from '../types/eta';
+
+interface NormalizedBusStop {
+    id: string;
+    seq: number;
+    nameEn: string;
+    nameTc: string;
+    lat?: number;
+    lng?: number;
+}
+
+function formatDist(km: number): string {
+    return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+}
+
+function InlineStopEta({
+    route,
+    stop,
+    kmbCandidates,
+}: {
+    route: ActiveBusRoute;
+    stop: NormalizedBusStop;
+    kmbCandidates?: NormalizedBusStop[];
+}) {
+    const { language } = useAppStore();
+    const isTC = language === 'TC';
+
+    const queryKey = useMemo(
+        () => [
+            'inline-eta',
+            route.mode,
+            route.route,
+            route.bound ?? '',
+            route.serviceType ?? '',
+            route.gmbRouteId ?? '',
+            route.gmbRouteSeq ?? '',
+            route.nlbRouteId ?? '',
+            route.isJointKmbCtb ? 'joint' : 'single',
+            stop.id,
+            stop.seq,
+            language,
+        ],
+        [route, stop.id, stop.seq, language]
+    );
+
+    const { data, isLoading, isError, refetch, isFetching } = useQuery<{ etas: ETA[]; message?: string; isMerged?: boolean }, Error>({
+        queryKey,
+        queryFn: async () => {
+            if ((route.mode === 'KMB' || route.mode === 'CTB') && route.isJointKmbCtb) {
+                const res = await fetchMergedJointEta({
+                    primaryOperator: route.mode,
+                    stopId: stop.id,
+                    route: route.route,
+                    bound: route.bound ?? 'O',
+                    serviceType: route.serviceType ?? '1',
+                    lat: stop.lat,
+                    lng: stop.lng,
+                    lang: language,
+                    kmbStopCandidates: kmbCandidates,
+                });
+                return { etas: res.etas, isMerged: res.isMerged };
+            }
+            if (route.mode === 'KMB') {
+                const res = await fetchKmbEta(stop.id, route.route, route.serviceType ?? '1', route.bound, language);
+                return { etas: res.etas.map((e) => ({ ...e, operator: 'KMB' as const })) };
+            }
+            if (route.mode === 'CTB') {
+                const res = await fetchCtbEta(stop.id, route.route, route.bound, language);
+                return { etas: res.etas.map((e) => ({ ...e, operator: 'CTB' as const })) };
+            }
+            if (route.mode === 'GMB' && route.gmbRouteId && route.gmbRouteSeq) {
+                const dest = isTC ? route.destTc : route.destEn;
+                const res = await fetchGmbEta(route.gmbRouteId, route.gmbRouteSeq, stop.seq, language, {
+                    destination: dest,
+                    routeCode: route.route,
+                });
+                return { etas: res.etas, message: res.message };
+            }
+            if (route.mode === 'NLB' && route.nlbRouteId) {
+                const dest = isTC ? route.destTc : route.destEn;
+                const res = await fetchNlbEta(route.nlbRouteId, stop.id, language, {
+                    destination: dest,
+                    routeNo: route.route,
+                });
+                return { etas: res.etas, message: res.message };
+            }
+            return { etas: [] };
+        },
+        refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
+        staleTime: QUERY_CONFIG.STALE_TIME,
+    });
+
+    if (isLoading) {
+        return (
+            <div style={{ padding: '0.75rem 1rem 0.75rem 2.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.82rem', background: 'rgba(0,0,0,0.22)' }}>
+                <Loader2 size={14} className="spin" />
+                <span>{isTC ? '讀取到站時間...' : 'Loading live arrivals...'}</span>
+            </div>
+        );
+    }
+
+    if (isError) {
+        return (
+            <div style={{ padding: '0.7rem 1rem 0.7rem 2.75rem', color: '#fca5a5', fontSize: '0.8rem', background: 'rgba(0,0,0,0.22)' }}>
+                {isTC ? '暫時未能讀取到站時間' : 'Unable to load arrivals'}
+            </div>
+        );
+    }
+
+    const etas = (data?.etas ?? []).slice(0, 4);
+
+    return (
+        <div style={{ padding: '0.55rem 0.85rem 0.75rem 2.6rem', background: 'rgba(0,0,0,0.24)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    {data?.isMerged
+                        ? (isTC ? '九巴 · 城巴合併班次' : 'Merged KMB · CTB Arrivals')
+                        : (isTC ? '即將到站' : 'Upcoming Arrivals')}
+                </span>
+                <button
+                    type="button"
+                    aria-label={isTC ? '重新整理此站班次' : 'Refresh stop arrivals'}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        refetch();
+                    }}
+                    style={{ padding: '4px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
+                >
+                    <RotateCw size={13} className={isFetching ? 'spin' : ''} />
+                </button>
+            </div>
+
+            {etas.length === 0 ? (
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.2rem 0' }}>
+                    {data?.message || (isTC ? '暫無班次資料' : 'No upcoming departures')}
+                </div>
+            ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem' }}>
+                    {etas.map((eta, idx) => {
+                        const isFirst = idx === 0;
+                        const isArriving = eta.status === 'ARRIVING' || eta.ttiMinutes === 0;
+                        const opColor = eta.operator === 'CTB' ? '#fde047' : eta.operator === 'KMB' ? '#fca5a5' : undefined;
+                        const opBg = eta.operator === 'CTB' ? 'rgba(234,179,8,0.16)' : eta.operator === 'KMB' ? 'rgba(239,68,68,0.16)' : undefined;
+                        const opLabel = eta.operator === 'CTB' ? (isTC ? '城巴' : 'CTB') : eta.operator === 'KMB' ? (isTC ? '九巴' : 'KMB') : null;
+
+                        return (
+                            <div
+                                key={eta.id}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.5rem',
+                                    padding: isFirst ? '0.42rem 0.6rem' : '0.28rem 0.6rem',
+                                    borderRadius: '8px',
+                                    background: isFirst ? 'rgba(59, 130, 246, 0.09)' : 'rgba(255,255,255,0.025)',
+                                    border: isFirst ? '1px solid rgba(59, 130, 246, 0.22)' : '1px solid rgba(255,255,255,0.04)',
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                                    <span style={{ fontSize: isFirst ? '1.02rem' : '0.9rem', fontWeight: isFirst ? 800 : 700, color: isArriving ? '#10b981' : 'var(--text-color)', minWidth: '58px' }}>
+                                        {isArriving
+                                            ? (isTC ? '即將抵達' : 'Arriving')
+                                            : typeof eta.ttiMinutes === 'number'
+                                                ? (isTC ? `${eta.ttiMinutes} 分鐘` : `${eta.ttiMinutes} min`)
+                                                : (eta.tti || '--')}
+                                    </span>
+                                    {eta.time && (
+                                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                            {eta.time}
+                                        </span>
+                                    )}
+                                    {route.isJointKmbCtb && opLabel && (
+                                        <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', background: opBg, color: opColor }}>
+                                            {opLabel}
+                                        </span>
+                                    )}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                                    {eta.remark && !/scheduled|原定班次/i.test(eta.remark) && typeof eta.ttiMinutes === 'number' && (
+                                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            {eta.remark}
+                                        </span>
+                                    )}
+                                    {(typeof eta.ttiMinutes === 'number' || eta.isScheduled) && (
+                                        <span style={{
+                                            fontSize: '0.68rem',
+                                            fontWeight: 600,
+                                            padding: '1px 6px',
+                                            borderRadius: '4px',
+                                            background: eta.isScheduled ? 'rgba(255,255,255,0.06)' : 'rgba(16,185,129,0.12)',
+                                            color: eta.isScheduled ? 'var(--text-muted)' : '#10b981',
+                                        }}>
+                                            {eta.isScheduled ? (isTC ? '預定' : 'Sched') : (isTC ? '實時' : 'Live')}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
+    const { language, setSelectedBusRoute, favoriteStations, toggleFavorite } = useAppStore();
+    const isTC = language === 'TC';
+    const op = OPERATORS[route.mode];
+
+    const [expandedStopIds, setExpandedStopIds] = useState<Set<string>>(() => new Set());
+    const [nearestInfo, setNearestInfo] = useState<{ stopId: string; distKm: number } | null>(null);
+    const [isLocatingStop, setIsLocatingStop] = useState(false);
+    const [locError, setLocError] = useState<string | null>(null);
+    const stopRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+    // Reset expanded stops when route/direction changes
+    useEffect(() => {
+        setExpandedStopIds(new Set());
+        setNearestInfo(null);
+        setLocError(null);
+    }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId]);
+
+    const toggleStopExpanded = useCallback((stopId: string) => {
+        setExpandedStopIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(stopId)) next.delete(stopId);
+            else next.add(stopId);
+            return next;
+        });
+    }, []);
+
+    // Fetch ordered stop list for the active route
+    const { data: stops, isLoading, isError, error } = useQuery<NormalizedBusStop[], Error>({
+        queryKey: [
+            'bus-route-stops',
+            route.mode,
+            route.route,
+            route.bound ?? '',
+            route.serviceType ?? '',
+            route.gmbRouteId ?? '',
+            route.gmbRouteSeq ?? '',
+            route.nlbRouteId ?? '',
+        ],
+        queryFn: async () => {
+            if (route.mode === 'KMB') {
+                const key = `${route.route}_${route.bound ?? 'O'}_${route.serviceType ?? '1'}`;
+                const list = await getKmbStopsForRoute(key);
+                return list.map((s, i) => ({ id: s.id, seq: i + 1, nameEn: s.nameEn, nameTc: s.nameTc, lat: s.lat, lng: s.lng }));
+            }
+            if (route.mode === 'CTB') {
+                const list = await fetchCtbRouteStops(route.route, route.bound ?? 'O');
+                return list.map((s, i) => ({ id: s.id, seq: i + 1, nameEn: s.nameEn, nameTc: s.nameTc, lat: s.lat, lng: s.lng }));
+            }
+            if (route.mode === 'GMB' && route.gmbRouteId && route.gmbRouteSeq) {
+                const list = await fetchGmbRouteStops(route.gmbRouteId, route.gmbRouteSeq);
+                return list.map((s) => ({ id: String(s.stopId), seq: s.stopSeq, nameEn: s.nameEn, nameTc: s.nameTc }));
+            }
+            if (route.mode === 'NLB' && route.nlbRouteId) {
+                const list = await fetchNlbRouteStops(route.nlbRouteId);
+                return list.map((s, i) => ({ id: s.stopId, seq: i + 1, nameEn: s.nameEn, nameTc: s.nameTc, lat: s.lat, lng: s.lng }));
+            }
+            return [];
+        },
+        staleTime: Infinity,
+    });
+
+    // When viewing a joint route from CTB primary, also load KMB stop list so we can match coordinates
+    const { data: kmbJointStops } = useQuery<NormalizedBusStop[]>({
+        queryKey: ['kmb-joint-stops', route.route, route.bound ?? 'O'],
+        queryFn: async () => {
+            const list = await getKmbStopsForRoute(`${route.route}_${route.bound ?? 'O'}_1`);
+            return list.map((s, i) => ({ id: s.id, seq: i + 1, nameEn: s.nameEn, nameTc: s.nameTc, lat: s.lat, lng: s.lng }));
+        },
+        enabled: route.mode === 'CTB' && Boolean(route.isJointKmbCtb),
+        staleTime: Infinity,
+    });
+
+    const handleReverseDirection = useCallback(async () => {
+        if (route.mode === 'KMB') {
+            const nextBound: 'O' | 'I' = (route.bound ?? 'O') === 'O' ? 'I' : 'O';
+            const allKmb = await loadKmbRoutes().catch(() => []);
+            const match = allKmb.find(
+                (r) => r.route === route.route && r.bound === nextBound && r.serviceType === (route.serviceType ?? '1')
+            ) ?? allKmb.find((r) => r.route === route.route && r.bound === nextBound);
+            if (!match) return;
+            setSelectedBusRoute({
+                ...route,
+                bound: nextBound,
+                serviceType: match.serviceType,
+                origEn: match.origEn,
+                origTc: match.origTc,
+                destEn: match.destEn,
+                destTc: match.destTc,
+            });
+            return;
+        }
+        if (route.mode === 'CTB') {
+            const nextBound: 'O' | 'I' = (route.bound ?? 'O') === 'O' ? 'I' : 'O';
+            setSelectedBusRoute({
+                ...route,
+                bound: nextBound,
+                origEn: route.destEn,
+                origTc: route.destTc,
+                destEn: route.origEn,
+                destTc: route.origTc,
+            });
+            return;
+        }
+        if (route.mode === 'GMB' && route.gmbRegion && route.gmbRouteId) {
+            const variants = await fetchGmbRouteVariants(route.gmbRegion, route.route).catch(() => []);
+            const currentVar = variants.find((v) => v.routeId === route.gmbRouteId);
+            const otherDir = currentVar?.directions.find((d) => d.routeSeq !== route.gmbRouteSeq);
+            if (!otherDir) return;
+            setSelectedBusRoute({
+                ...route,
+                gmbRouteSeq: otherDir.routeSeq,
+                origEn: otherDir.origEn,
+                origTc: otherDir.origTc,
+                destEn: otherDir.destEn,
+                destTc: otherDir.destTc,
+            });
+            return;
+        }
+        if (route.mode === 'NLB') {
+            const allNlb = await loadNlbRoutes().catch(() => []);
+            const other = allNlb.find((r) => r.routeNo === route.route && r.routeId !== route.nlbRouteId);
+            if (!other) return;
+            const partsEn = other.nameEn.split('>').map((s) => s.trim());
+            const partsTc = other.nameTc.split('>').map((s) => s.trim());
+            setSelectedBusRoute({
+                ...route,
+                nlbRouteId: other.routeId,
+                origEn: partsEn[0],
+                origTc: partsTc[0],
+                destEn: partsEn[partsEn.length - 1],
+                destTc: partsTc[partsTc.length - 1],
+            });
+        }
+    }, [route, setSelectedBusRoute]);
+
+    const handleSnapNearestStop = useCallback(async () => {
+        if (!stops || stops.length === 0 || isLocatingStop) return;
+        const stopsWithCoords = stops.filter((s) => typeof s.lat === 'number' && typeof s.lng === 'number');
+        if (stopsWithCoords.length === 0) {
+            setLocError(isTC ? '此路線暫無車站座標資料' : 'No stop coordinates available for this route');
+            return;
+        }
+        setIsLocatingStop(true);
+        setLocError(null);
+        try {
+            const coords = await getCurrentPosition();
+            let best: NormalizedBusStop | null = null;
+            let bestDist = Infinity;
+            for (const s of stopsWithCoords) {
+                const d = haversineDistanceKm(coords.latitude, coords.longitude, s.lat!, s.lng!);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = s;
+                }
+            }
+            if (best) {
+                setNearestInfo({ stopId: best.id, distKm: bestDist });
+                setExpandedStopIds((prev) => {
+                    const next = new Set(prev);
+                    next.add(best!.id);
+                    return next;
+                });
+                setTimeout(() => {
+                    stopRefs.current[best!.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 80);
+            }
+        } catch (err) {
+            setLocError(typeof err === 'string' ? err : (isTC ? '無法取得定位' : 'Unable to get location'));
+        } finally {
+            setIsLocatingStop(false);
+        }
+    }, [stops, isLocatingStop, isTC]);
+
+    const toStation = (stop: NormalizedBusStop): Station => ({
+        id: stop.id,
+        name: stop.nameEn,
+        nameTc: stop.nameTc,
+        line: route.route,
+        mode: route.mode,
+        bound: route.bound,
+        serviceType: route.serviceType,
+        gmbRegion: route.gmbRegion,
+        gmbRouteId: route.gmbRouteId,
+        gmbRouteSeq: route.gmbRouteSeq,
+        gmbStopSeq: stop.seq,
+        nlbRouteId: route.nlbRouteId,
+        destEn: route.destEn,
+        destTc: route.destTc,
+        lat: stop.lat,
+        lng: stop.lng,
+    });
+
+    const destLabel = isTC
+        ? (route.destTc || route.destEn || '')
+        : formatEnglishTransitName(route.destEn || route.destTc || '');
+    const origLabel = isTC
+        ? (route.origTc || route.origEn || '')
+        : formatEnglishTransitName(route.origEn || route.origTc || '');
+    const hasCoords = Boolean(stops?.some((s) => typeof s.lat === 'number' && typeof s.lng === 'number'));
+
+    return (
+        <div className="spring-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            {/* Route Header Card */}
+            <div className="glass-card" style={{ padding: '0.9rem 1rem', borderLeft: `4px solid ${op.color}` }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.65rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                        <span
+                            style={{
+                                minWidth: '58px',
+                                padding: '0.32rem 0.55rem',
+                                borderRadius: '10px',
+                                background: 'rgba(255,255,255,0.06)',
+                                border: `1.5px solid ${op.color}`,
+                                color: 'white',
+                                fontWeight: 800,
+                                fontSize: '1.1rem',
+                                textAlign: 'center',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {route.route}
+                        </span>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: '1.02rem', fontWeight: 800, lineHeight: 1.25 }}>
+                                {destLabel ? (isTC ? `往 ${destLabel}` : `To ${destLabel}`) : route.route}
+                            </div>
+                            {origLabel && (
+                                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.12rem' }}>
+                                    {isTC ? `由 ${origLabel}` : `From ${origLabel}`}
+                                </div>
+                            )}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.3rem', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: op.color }}>
+                                    {isTC ? op.labelTc : op.labelEn}
+                                </span>
+                                {route.isJointKmbCtb && (
+                                    <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'rgba(234,179,8,0.15)', color: '#fde047', border: '1px solid rgba(234,179,8,0.3)' }}>
+                                        {isTC ? '聯營 · 合併班次' : 'Joint · Merged ETAs'}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                        {hasCoords && (
+                            <button
+                                type="button"
+                                aria-label={isTC ? '跳至最近車站' : 'Snap to nearest stop'}
+                                title={isTC ? '跳至最近車站' : 'Snap to nearest stop'}
+                                onClick={handleSnapNearestStop}
+                                disabled={isLocatingStop}
+                                className="refresh-btn"
+                                style={{ width: '36px', height: '36px', color: nearestInfo ? '#38bdf8' : 'var(--text-muted)' }}
+                            >
+                                {isLocatingStop ? <Loader2 size={16} className="spin" /> : <LocateFixed size={16} />}
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            aria-label={isTC ? '切換往返方向' : 'Reverse direction'}
+                            title={isTC ? '切換往返方向' : 'Reverse direction'}
+                            onClick={handleReverseDirection}
+                            className="refresh-btn"
+                            style={{ width: '36px', height: '36px', color: 'var(--text-color)' }}
+                        >
+                            <ArrowLeftRight size={16} />
+                        </button>
+                    </div>
+                </div>
+
+                {locError && (
+                    <div role="alert" style={{ marginTop: '0.5rem', fontSize: '0.76rem', color: '#fca5a5' }}>
+                        {locError}
+                    </div>
+                )}
+            </div>
+
+            {/* Helper hint */}
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0 0.25rem' }}>
+                {isTC ? '點擊任何車站即時展開下班車時間（無需跳頁）' : 'Tap any stop to expand live arrivals inline'}
+            </div>
+
+            {/* Stop List with Linear Transit Spine */}
+            {isLoading && (
+                <div className="glass-card" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem', color: 'var(--text-muted)' }}>
+                    <Loader2 size={24} className="spin" style={{ color: op.color }} />
+                    <span style={{ fontSize: '0.88rem' }}>{isTC ? '載入車站列表中...' : 'Loading stops...'}</span>
+                </div>
+            )}
+
+            {isError && (
+                <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: '#fca5a5' }}>
+                    {error?.message}
+                </div>
+            )}
+
+            {stops && stops.length > 0 && (
+                <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+                    {stops.map((stop, idx) => {
+                        const isExpanded = expandedStopIds.has(stop.id);
+                        const isNearest = nearestInfo?.stopId === stop.id;
+                        const isFirst = idx === 0;
+                        const isLast = idx === stops.length - 1;
+                        const stopLabel = isTC ? stop.nameTc : formatEnglishTransitName(stop.nameEn);
+                        const station = toStation(stop);
+                        const favKey = getStationFavoriteKey(station);
+                        const isFav = favoriteStations.some((s) => getStationFavoriteKey(s) === favKey);
+
+                        return (
+                            <div
+                                key={`${stop.id}-${stop.seq}`}
+                                ref={(el) => { stopRefs.current[stop.id] = el; }}
+                                style={{
+                                    borderBottom: isLast ? 'none' : '1px solid rgba(255,255,255,0.04)',
+                                    background: isNearest ? 'rgba(56, 189, 248, 0.06)' : 'transparent',
+                                }}
+                            >
+                                <div className="station-row" style={{ display: 'flex', alignItems: 'stretch', paddingRight: '0.5rem' }}>
+                                    <button
+                                        type="button"
+                                        aria-expanded={isExpanded}
+                                        onClick={() => toggleStopExpanded(stop.id)}
+                                        style={{
+                                            flex: 1,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '0.7rem',
+                                            padding: '0.72rem 0.4rem 0.72rem 0.85rem',
+                                            textAlign: 'left',
+                                            color: 'white',
+                                            minHeight: '48px',
+                                        }}
+                                    >
+                                        {/* Linear Transit Spine */}
+                                        <div style={{ position: 'relative', width: '22px', alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                            {!isFirst && (
+                                                <span style={{ position: 'absolute', top: '-12px', bottom: '50%', width: '2px', background: op.color, opacity: 0.45 }} />
+                                            )}
+                                            {!isLast && (
+                                                <span style={{ position: 'absolute', top: '50%', bottom: '-12px', width: '2px', background: op.color, opacity: 0.45 }} />
+                                            )}
+                                            <span
+                                                style={{
+                                                    position: 'relative',
+                                                    zIndex: 1,
+                                                    width: isExpanded || isNearest ? '12px' : '9px',
+                                                    height: isExpanded || isNearest ? '12px' : '9px',
+                                                    borderRadius: '50%',
+                                                    background: isExpanded || isNearest ? op.color : 'var(--bg-color)',
+                                                    border: `2px solid ${op.color}`,
+                                                    transition: 'all 0.15s',
+                                                }}
+                                            />
+                                        </div>
+
+                                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', minWidth: '18px' }}>
+                                            {stop.seq}
+                                        </span>
+
+                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                            <div style={{ fontSize: '0.94rem', fontWeight: isExpanded || isNearest ? 700 : 600 }}>
+                                                {stopLabel}
+                                            </div>
+                                            {isNearest && nearestInfo && (
+                                                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#38bdf8' }}>
+                                                    {isTC ? `最近車站 · ${formatDist(nearestInfo.distKm)}` : `Nearest · ${formatDist(nearestInfo.distKm)}`}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {isExpanded ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        aria-label={isFav ? (isTC ? '取消收藏' : 'Remove from favorites') : (isTC ? '加入收藏' : 'Add to favorites')}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleFavorite(station);
+                                        }}
+                                        style={{
+                                            padding: '0 0.45rem',
+                                            color: isFav ? '#f59e0b' : 'var(--text-muted)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            flexShrink: 0,
+                                        }}
+                                    >
+                                        <Star size={16} fill={isFav ? '#f59e0b' : 'none'} />
+                                    </button>
+                                </div>
+
+                                {isExpanded && (
+                                    <InlineStopEta
+                                        route={route}
+                                        stop={stop}
+                                        kmbCandidates={kmbJointStops}
+                                    />
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}

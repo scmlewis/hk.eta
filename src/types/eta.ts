@@ -10,6 +10,7 @@ export interface ETA {
     trainLength?: number;
     isScheduled?: boolean;
     remark?: string;
+    operator?: TransportMode;
 }
 
 export type TransportMode = 'MTR' | 'LRT' | 'BUS' | 'KMB' | 'CTB' | 'GMB' | 'NLB';

@@ -9,6 +9,22 @@ export type ModeFilter = 'ALL' | TransportMode;
 
 export type FontSize = 'small' | 'default' | 'large';
 
+export interface ActiveBusRoute {
+    mode: 'KMB' | 'CTB' | 'GMB' | 'NLB';
+    route: string;
+    bound?: 'O' | 'I';
+    serviceType?: string;
+    origEn?: string;
+    origTc?: string;
+    destEn?: string;
+    destTc?: string;
+    gmbRegion?: 'HKI' | 'KLN' | 'NT';
+    gmbRouteId?: number;
+    gmbRouteSeq?: number;
+    nlbRouteId?: string;
+    isJointKmbCtb?: boolean;
+}
+
 /** Bump whenever persisted state needs a migration. */
 export const PERSIST_VERSION = 3;
 
@@ -83,6 +99,7 @@ interface AppState {
     fontSize: FontSize;
     searchQuery: string;
     selectedStation: Station | null;
+    selectedBusRoute: ActiveBusRoute | null;
     returnAnchorGroupKey: string | null;
     favoriteStations: Station[];
     // Geolocation state (not persisted)
@@ -96,6 +113,7 @@ interface AppState {
     setFontSize: (size: FontSize) => void;
     setSearchQuery: (query: string) => void;
     setSelectedStation: (station: Station | null) => void;
+    setSelectedBusRoute: (route: ActiveBusRoute | null) => void;
     setReturnAnchorGroupKey: (groupKey: string | null) => void;
     toggleFavorite: (station: Station) => void;
     setNearbyStations: (stations: NearbyStationGroups | null) => void;
@@ -114,6 +132,7 @@ export const useAppStore = create<AppState>()(
             fontSize: 'default',
             searchQuery: '',
             selectedStation: null,
+            selectedBusRoute: null,
             returnAnchorGroupKey: null,
             favoriteStations: [],
             nearbyStations: null,
@@ -124,6 +143,7 @@ export const useAppStore = create<AppState>()(
                 currentTab: tab,
                 searchQuery: '',
                 selectedStation: null,
+                selectedBusRoute: null,
                 returnAnchorGroupKey: null,
                 nearbyStations: tab === 'NEARBY' ? state.nearbyStations : null,
                 locationError: null,
@@ -131,12 +151,14 @@ export const useAppStore = create<AppState>()(
             setModeFilter: (mode) => set({
                 activeModeFilter: mode,
                 selectedStation: null,
+                selectedBusRoute: null,
                 returnAnchorGroupKey: null,
             }),
             setLanguage: (lang) => set({ language: lang }),
             setFontSize: (size) => set({ fontSize: size }),
             setSearchQuery: (query) => set({ searchQuery: query }),
             setSelectedStation: (station) => set({ selectedStation: station }),
+            setSelectedBusRoute: (route) => set({ selectedBusRoute: route }),
             setReturnAnchorGroupKey: (groupKey) => set({ returnAnchorGroupKey: groupKey }),
             toggleFavorite: (station) => set((state) => {
                 const targetKey = getStationFavoriteKey(station);

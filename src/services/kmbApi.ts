@@ -28,6 +28,8 @@ export interface KmbEtaResult {
     destTc?: string;
 }
 
+const CYCLE_PLACEHOLDER_RE = /\b(kmb|ctb|nwfb)\s*(cycle|shift|departure)\b|九巴時段|城巴時段|新巴時段/i;
+
 /**
  * Pure normalizer for KMB / LWB ETA payloads (`eta/{stop}/{route}/{service_type}`
  * or `stop-eta/{stop}`).
@@ -63,7 +65,7 @@ export function normalizeKmbEta(
         // (sometimes with a remark like "The final bus has departed"). Skip null ETAs
         // unless there is a meaningful remark to surface.
         if (!etaDate) {
-            if (!remark) continue;
+            if (!remark || CYCLE_PLACEHOLDER_RE.test(remark)) continue;
             etas.push({
                 id: `kmb-${entry.route ?? 'r'}-${entry.dir ?? 'd'}-${entry.eta_seq ?? i}-${i}`,
                 destination: (isTC ? entry.dest_tc : entry.dest_en)?.trim() || '',

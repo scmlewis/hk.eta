@@ -8,6 +8,7 @@ export default function FloatingGeoButton() {
         language,
         currentTab,
         selectedStation,
+        selectedBusRoute,
         isLocating,
         locationError,
         setIsLocating,
@@ -18,8 +19,8 @@ export default function FloatingGeoButton() {
 
     const isTC = language === 'TC';
 
-    // Show on the Routes (TRANSIT) tab when no station is selected
-    if (selectedStation || currentTab !== 'TRANSIT') {
+    // Show on the Routes (TRANSIT) tab when no station or bus route is selected
+    if (selectedStation || selectedBusRoute || currentTab !== 'TRANSIT') {
         return null;
     }
 

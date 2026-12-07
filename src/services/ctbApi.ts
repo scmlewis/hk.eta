@@ -158,6 +158,8 @@ export async function fetchCtbRouteStops(route: string, bound: 'O' | 'I'): Promi
     return results;
 }
 
+const CYCLE_PLACEHOLDER_RE = /\b(kmb|ctb|nwfb)\s*(cycle|shift|departure)\b|九巴時段|城巴時段|新巴時段/i;
+
 /** Pure normalizer for Citybus ETA payloads (`eta/CTB/{stop}/{route}`). */
 export function normalizeCtbEta(
     payload: RawCtbEtaResponse,
@@ -184,7 +186,7 @@ export function normalizeCtbEta(
         const remark = (isTC ? entry.rmk_tc : entry.rmk_en)?.trim() || undefined;
 
         if (!etaDate) {
-            if (!remark) continue;
+            if (!remark || CYCLE_PLACEHOLDER_RE.test(remark)) continue;
             etas.push({
                 id: `ctb-${entry.route ?? 'r'}-${entry.dir ?? 'd'}-${entry.eta_seq ?? i}-${i}`,
                 destination: (isTC ? entry.dest_tc : entry.dest_en)?.trim() || '',

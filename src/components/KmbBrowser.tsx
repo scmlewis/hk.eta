@@ -1,10 +1,11 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, Loader2, Search, Star } from 'lucide-react';
-import { loadKmbRoutes, getKmbStopsForRoute, type KmbRoute, type KmbStop } from '../services/kmbCatalog';
+import { ChevronRight, Loader2, Search } from 'lucide-react';
+import { loadKmbRoutes, type KmbRoute } from '../services/kmbCatalog';
 import { loadCtbRoutes } from '../services/ctbApi';
-import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
-import type { Station } from '../types/eta';
+import { buildJointKmbCtbRouteSet } from '../services/jointBusEta';
+import { formatEnglishTransitName } from '../utils/text';
+import { useAppStore } from '../store/useAppStore';
 
 const PAGE_SIZE = 50;
 
@@ -15,14 +16,9 @@ interface KmbBrowserProps {
 }
 
 export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }: KmbBrowserProps) {
-    const { language, setSelectedStation, favoriteStations, toggleFavorite } = useAppStore();
+    const { language, setSelectedBusRoute, setModeFilter } = useAppStore();
     const isTC = language === 'TC';
-
-    const [expandedKey, setExpandedKey] = useState<string | null>(null);
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-    const [stopsByRoute, setStopsByRoute] = useState<Record<string, KmbStop[]>>({});
-    const [loadingRouteKey, setLoadingRouteKey] = useState<string | null>(null);
-    const [routeError, setRouteError] = useState<Record<string, string>>({});
 
     const { data: routes, isLoading, isError, error } = useQuery<KmbRoute[], Error>({
         queryKey: ['catalog', 'kmb', 'routes'],
@@ -36,13 +32,10 @@ export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }:
         staleTime: Infinity,
     });
 
-    const ctbRouteSet = useMemo(() => {
-        const set = new Set<string>();
-        if (ctbRoutes) {
-            for (const r of ctbRoutes) set.add(r.route.toUpperCase());
-        }
-        return set;
-    }, [ctbRoutes]);
+    const ctbRouteSet = useMemo(
+        () => buildJointKmbCtbRouteSet(routes, ctbRoutes),
+        [routes, ctbRoutes]
+    );
 
     const filteredRoutes = useMemo(() => {
         if (!routes) return [];
@@ -72,47 +65,6 @@ export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }:
 
         return [...exact, ...prefix, ...other];
     }, [routes, searchQuery]);
-
-    const handleToggleRoute = useCallback(async (route: KmbRoute) => {
-        if (expandedKey === route.key) {
-            setExpandedKey(null);
-            return;
-        }
-        setExpandedKey(route.key);
-        if (stopsByRoute[route.key]) return;
-
-        setLoadingRouteKey(route.key);
-        setRouteError((prev) => {
-            const next = { ...prev };
-            delete next[route.key];
-            return next;
-        });
-        try {
-            const stops = await getKmbStopsForRoute(route.key);
-            setStopsByRoute((prev) => ({ ...prev, [route.key]: stops }));
-        } catch (err) {
-            setRouteError((prev) => ({
-                ...prev,
-                [route.key]: err instanceof Error ? err.message : 'Failed to load stops',
-            }));
-        } finally {
-            setLoadingRouteKey((curr) => (curr === route.key ? null : curr));
-        }
-    }, [expandedKey, stopsByRoute]);
-
-    const toKmbStation = (route: KmbRoute, stop: KmbStop): Station => ({
-        id: stop.id,
-        name: stop.nameEn,
-        nameTc: stop.nameTc,
-        line: route.route,
-        mode: 'KMB',
-        bound: route.bound,
-        serviceType: route.serviceType,
-        destEn: route.destEn,
-        destTc: route.destTc,
-        lat: stop.lat,
-        lng: stop.lng,
-    });
 
     if (isLoading) {
         return (
@@ -174,156 +126,97 @@ export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }:
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            {displayed.map((route) => {
-                const isExpanded = expandedKey === route.key;
-                const dest = isTC ? route.destTc : route.destEn;
-                const orig = isTC ? route.origTc : route.origEn;
-                const stops = stopsByRoute[route.key];
-                const isLoadingStops = loadingRouteKey === route.key;
-                const err = routeError[route.key];
-
-                return (
-                    <div key={route.key} className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+            {compactLimit && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.25rem 0.1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <span style={{ width: '4px', height: '14px', borderRadius: '3px', background: 'var(--kmb-color)' }} />
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                            {isTC ? `九巴 / 龍運 (${filteredRoutes.length})` : `KMB / LWB (${filteredRoutes.length})`}
+                        </span>
+                    </div>
+                    {filteredRoutes.length > compactLimit && (
                         <button
                             type="button"
-                            className="accordion-header"
-                            aria-expanded={isExpanded}
-                            onClick={() => handleToggleRoute(route)}
-                            style={{
-                                width: '100%',
-                                padding: '0.78rem 1rem',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '0.75rem',
-                                textAlign: 'left',
-                                color: 'white',
-                            }}
+                            onClick={() => setModeFilter('KMB')}
+                            style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary-color)' }}
                         >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                                <span
-                                    style={{
-                                        minWidth: '54px',
-                                        padding: '0.22rem 0.45rem',
-                                        borderRadius: '8px',
-                                        background: 'rgba(239, 68, 68, 0.16)',
-                                        border: '1px solid rgba(239, 68, 68, 0.35)',
-                                        color: '#fca5a5',
-                                        fontWeight: 800,
-                                        fontSize: '0.92rem',
-                                        textAlign: 'center',
-                                        flexShrink: 0,
-                                    }}
-                                >
-                                    {route.route}
-                                </span>
-                                <div style={{ minWidth: 0, flex: 1 }}>
-                                    <div style={{ fontSize: '0.95rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                        {isTC ? `往 ${dest}` : `To ${dest}`}
-                                    </div>
-                                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                        {isTC ? `由 ${orig}` : `From ${orig}`}
-                                        {route.serviceType !== '1' && (
-                                            <span style={{ marginLeft: '0.4rem', color: '#fbbf24' }}>
-                                                {isTC ? '· 特別班次' : '· Special'}
-                                            </span>
-                                        )}
-                                        {ctbRouteSet.has(route.route.toUpperCase()) && (
-                                            <span style={{ marginLeft: '0.4rem', color: '#fde047', fontWeight: 700 }}>
-                                                {isTC ? '· 城巴聯營' : '· Joint CTB'}
-                                            </span>
-                                        )}
-                                    </div>
+                            {isTC ? `查看全部 ${filteredRoutes.length} 條 →` : `Show all ${filteredRoutes.length} →`}
+                        </button>
+                    )}
+                </div>
+            )}
+            {displayed.map((route) => {
+                const dest = isTC ? route.destTc : formatEnglishTransitName(route.destEn);
+                const orig = isTC ? route.origTc : formatEnglishTransitName(route.origEn);
+                const isJoint = ctbRouteSet.has(route.route.toUpperCase());
+
+                return (
+                    <button
+                        key={route.key}
+                        type="button"
+                        className="glass-card station-row"
+                        onClick={() =>
+                            setSelectedBusRoute({
+                                mode: 'KMB',
+                                route: route.route,
+                                bound: route.bound,
+                                serviceType: route.serviceType,
+                                origEn: route.origEn,
+                                origTc: route.origTc,
+                                destEn: route.destEn,
+                                destTc: route.destTc,
+                                isJointKmbCtb: isJoint,
+                            })
+                        }
+                        style={{
+                            width: '100%',
+                            padding: '0.78rem 1rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                            textAlign: 'left',
+                            color: 'white',
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                            <span
+                                style={{
+                                    minWidth: '54px',
+                                    padding: '0.22rem 0.45rem',
+                                    borderRadius: '8px',
+                                    background: 'rgba(239, 68, 68, 0.16)',
+                                    border: '1px solid rgba(239, 68, 68, 0.35)',
+                                    color: '#fca5a5',
+                                    fontWeight: 800,
+                                    fontSize: '0.92rem',
+                                    textAlign: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                {route.route}
+                            </span>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ fontSize: '0.95rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    {isTC ? `往 ${dest}` : `To ${dest}`}
+                                </div>
+                                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    {isTC ? `由 ${orig}` : `From ${orig}`}
+                                    {route.serviceType !== '1' && (
+                                        <span style={{ marginLeft: '0.4rem', color: '#fbbf24' }}>
+                                            {isTC ? '· 特別班次' : '· Special'}
+                                        </span>
+                                    )}
+                                    {isJoint && (
+                                        <span style={{ marginLeft: '0.4rem', color: '#fde047', fontWeight: 700 }}>
+                                            {isTC ? '· 城巴聯營' : '· Joint CTB'}
+                                        </span>
+                                    )}
                                 </div>
                             </div>
-                            {isExpanded ? <ChevronUp size={18} color="var(--text-muted)" /> : <ChevronDown size={18} color="var(--text-muted)" />}
-                        </button>
-
-                        {isExpanded && (
-                            <div className="accordion-content" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                                {isLoadingStops && (
-                                    <div style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                                        <Loader2 size={16} className="spin" />
-                                        <span>{isTC ? '載入車站列表...' : 'Loading stops...'}</span>
-                                    </div>
-                                )}
-                                {err && (
-                                    <div style={{ padding: '0.85rem 1rem', color: '#fca5a5', fontSize: '0.82rem' }}>{err}</div>
-                                )}
-                                {stops && stops.length > 0 && (
-                                    <div>
-                                        {stops.map((stop, idx) => {
-                                            const station = toKmbStation(route, stop);
-                                            const favKey = getStationFavoriteKey(station);
-                                            const isFav = favoriteStations.some((s) => getStationFavoriteKey(s) === favKey);
-                                            const stopLabel = isTC ? stop.nameTc : stop.nameEn;
-
-                                            return (
-                                                <div
-                                                    key={`${route.key}-${stop.id}-${idx}`}
-                                                    className="station-row"
-                                                    style={{
-                                                        width: '100%',
-                                                        padding: '0 0.75rem 0 0',
-                                                        minHeight: '44px',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        borderBottom: idx === stops.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.03)',
-                                                    }}
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        aria-label={stopLabel}
-                                                        onClick={() => setSelectedStation(station)}
-                                                        style={{
-                                                            flex: 1,
-                                                            padding: '0.68rem 0.5rem 0.68rem 1rem',
-                                                            minHeight: '44px',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            gap: '0.75rem',
-                                                            textAlign: 'left',
-                                                            color: 'white',
-                                                        }}
-                                                    >
-                                                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', minWidth: '20px', textAlign: 'right' }}>
-                                                            {idx + 1}
-                                                        </span>
-                                                        <span style={{ fontSize: '0.92rem', fontWeight: 600, flex: 1 }}>
-                                                            {stopLabel}
-                                                        </span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        aria-label={isFav ? (isTC ? '取消收藏' : 'Remove from favorites') : (isTC ? '加入收藏' : 'Add to favorites')}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            toggleFavorite(station);
-                                                        }}
-                                                        style={{
-                                                            padding: '4px',
-                                                            color: isFav ? '#f59e0b' : 'var(--text-muted)',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            flexShrink: 0,
-                                                        }}
-                                                    >
-                                                        <Star size={16} fill={isFav ? '#f59e0b' : 'none'} />
-                                                    </button>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                                {stops && stops.length === 0 && !isLoadingStops && (
-                                    <div style={{ padding: '0.85rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                                        {isTC ? '此路線暫無車站資料' : 'No stop list available for this route'}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                        </div>
+                        <ChevronRight size={18} color="var(--text-muted)" />
+                    </button>
                 );
             })}
 

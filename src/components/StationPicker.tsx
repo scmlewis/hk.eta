@@ -6,6 +6,7 @@ import type { StationOption, TransportGroup } from '../constants/transportData';
 import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
 import { useMTRLineStatus, type LineStatus } from '../hooks/useMTRLineStatus';
 import EtaDisplay from './EtaDisplay';
+import FavoriteEtaCard from './FavoriteEtaCard';
 import KmbBrowser from './KmbBrowser';
 import CtbBrowser from './CtbBrowser';
 import GmbBrowser from './GmbBrowser';
@@ -726,48 +727,17 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                     <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', opacity: 0.6 }}>({grouped[mode].length})</span>
                                 </div>
                                 <div>
-                                    {grouped[mode].map(station => {
-                                        const nameStr = resolveStationName(station);
-                                        const destStr = language === 'TC' ? station.destTc : station.destEn;
-                                        return (
-                                            <div
-                                                key={getStationFavoriteKey(station)}
-                                                className="station-row"
-                                                style={{
-                                                    width: '100%', padding: '0 0.75rem 0 0', minHeight: '44px',
-                                                    display: 'flex', alignItems: 'center',
-                                                    borderBottom: '1px solid rgba(255,255,255,0.03)',
-                                                }}
-                                            >
-                                                <button
-                                                    type="button"
-                                                    aria-label={nameStr}
-                                                    onClick={() => {
-                                                        setReturnAnchorGroupKey(null);
-                                                        setSelectedStation(station);
-                                                    }}
-                                                    style={{
-                                                        flex: 1, padding: '0.75rem 0.5rem 0.75rem 1.15rem', minHeight: '44px',
-                                                        display: 'flex', alignItems: 'center', gap: '0.85rem',
-                                                        textAlign: 'left', transition: 'background 0.2s',
-                                                        border: 'none', background: 'transparent', color: 'white', cursor: 'pointer',
-                                                    }}
-                                                >
-                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${modeColor}`, flexShrink: 0 }}></div>
-                                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <div style={{ fontSize: '0.95rem', fontWeight: 600 }}>{nameStr}</div>
-                                                        {destStr && (
-                                                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                                                                {language === 'TC' ? `往 ${destStr}` : `To ${destStr}`}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    {station.line && <span style={{ fontSize: '0.76rem', fontWeight: 700, color: mode === 'KMB' ? '#fca5a5' : 'var(--text-muted)', flexShrink: 0 }}>{station.line}</span>}
-                                                </button>
-                                                <StarToggle station={station} />
-                                            </div>
-                                        );
-                                    })}
+                                    {grouped[mode].map(station => (
+                                        <FavoriteEtaCard
+                                            key={getStationFavoriteKey(station)}
+                                            station={station}
+                                            onSelect={(s) => {
+                                                setReturnAnchorGroupKey(null);
+                                                setSelectedStation(s);
+                                            }}
+                                            onToggleFavorite={toggleFavorite}
+                                        />
+                                    ))}
                                 </div>
                             </div>
                         );

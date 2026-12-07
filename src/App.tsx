@@ -3,6 +3,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import Header from './components/Header';
 import BottomNav from './components/Tabs';
 import StationPicker from './components/StationPicker';
+import BusRouteView from './components/BusRouteView';
 import NearbyView from './components/NearbyView';
 import About from './components/About';
 import FloatingGeoButton from './components/FloatingGeoButton';
@@ -19,7 +20,7 @@ const FONT_SIZE_MAP: Record<string, string> = {
 };
 
 function App() {
-  const { currentTab, activeModeFilter, selectedStation, fontSize, language } = useAppStore();
+  const { currentTab, activeModeFilter, selectedStation, selectedBusRoute, fontSize, language } = useAppStore();
 
   useEffect(() => {
     document.documentElement.style.fontSize = FONT_SIZE_MAP[fontSize] ?? FONT_SIZE_MAP.default;
@@ -35,6 +36,7 @@ function App() {
 
   const renderContent = () => {
     if (selectedStation) return <StationPicker currentTab={currentTab} />;
+    if (selectedBusRoute) return <BusRouteView route={selectedBusRoute} />;
     if (currentTab === 'SETTINGS') return <About />;
     if (currentTab === 'NEARBY') return <NearbyView />;
 

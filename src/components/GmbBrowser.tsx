@@ -1,17 +1,14 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, Loader2, Search, Star } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Loader2, Search } from 'lucide-react';
 import {
     loadGmbRoutes,
     fetchGmbRouteVariants,
-    fetchGmbRouteStops,
     type GmbRegion,
     type GmbRouteIndexItem,
     type GmbRouteVariant,
-    type GmbStop,
 } from '../services/gmbApi';
-import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
-import type { Station } from '../types/eta';
+import { useAppStore } from '../store/useAppStore';
 
 const PAGE_SIZE = 50;
 
@@ -28,7 +25,7 @@ interface GmbBrowserProps {
 }
 
 export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }: GmbBrowserProps) {
-    const { language, setSelectedStation, favoriteStations, toggleFavorite } = useAppStore();
+    const { language, setSelectedBusRoute, setModeFilter } = useAppStore();
     const isTC = language === 'TC';
 
     const [regionFilter, setRegionFilter] = useState<'ALL' | GmbRegion>('ALL');
@@ -38,10 +35,6 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
     const [variantsByKey, setVariantsByKey] = useState<Record<string, GmbRouteVariant[]>>({});
     const [loadingVariantKey, setLoadingVariantKey] = useState<string | null>(null);
     const [variantError, setVariantError] = useState<Record<string, string>>({});
-
-    const [openDirKey, setOpenDirKey] = useState<string | null>(null);
-    const [stopsByDirKey, setStopsByDirKey] = useState<Record<string, GmbStop[]>>({});
-    const [loadingStopsKey, setLoadingStopsKey] = useState<string | null>(null);
 
     const { data: routes, isLoading, isError, error } = useQuery<GmbRouteIndexItem[], Error>({
         queryKey: ['catalog', 'gmb', 'routes'],
@@ -85,7 +78,6 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
             return;
         }
         setExpandedKey(item.key);
-        setOpenDirKey(null);
         if (variantsByKey[item.key]) return;
 
         setLoadingVariantKey(item.key);
@@ -106,24 +98,6 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
             setLoadingVariantKey((curr) => (curr === item.key ? null : curr));
         }
     }, [expandedKey, variantsByKey]);
-
-    const handleToggleDirection = useCallback(async (routeId: number, routeSeq: number) => {
-        const dirKey = `${routeId}_${routeSeq}`;
-        if (openDirKey === dirKey) {
-            setOpenDirKey(null);
-            return;
-        }
-        setOpenDirKey(dirKey);
-        if (stopsByDirKey[dirKey]) return;
-
-        setLoadingStopsKey(dirKey);
-        try {
-            const stops = await fetchGmbRouteStops(routeId, routeSeq);
-            setStopsByDirKey((prev) => ({ ...prev, [dirKey]: stops }));
-        } finally {
-            setLoadingStopsKey((curr) => (curr === dirKey ? null : curr));
-        }
-    }, [openDirKey, stopsByDirKey]);
 
     if (isLoading) {
         return (
@@ -153,6 +127,25 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            {compactLimit && filteredRoutes.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.25rem 0.1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <span style={{ width: '4px', height: '14px', borderRadius: '3px', background: 'var(--gmb-color)' }} />
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                            {isTC ? `專線小巴 (${filteredRoutes.length})` : `Green Minibus (${filteredRoutes.length})`}
+                        </span>
+                    </div>
+                    {filteredRoutes.length > compactLimit && (
+                        <button
+                            type="button"
+                            onClick={() => setModeFilter('GMB')}
+                            style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary-color)' }}
+                        >
+                            {isTC ? `查看全部 ${filteredRoutes.length} 條 →` : `Show all ${filteredRoutes.length} →`}
+                        </button>
+                    )}
+                </div>
+            )}
             {!compactLimit && (
                 <div className="filter-container" style={{ paddingBottom: 0 }}>
                     <button
@@ -273,126 +266,53 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                         <div key={variant.routeId}>
                                             {variant.directions.map((dir) => {
                                                 const dirKey = `${variant.routeId}_${dir.routeSeq}`;
-                                                const isDirOpen = openDirKey === dirKey;
-                                                const stops = stopsByDirKey[dirKey];
-                                                const isLoadingStops = loadingStopsKey === dirKey;
                                                 const destLabel = isTC ? dir.destTc : dir.destEn;
                                                 const origLabel = isTC ? dir.origTc : dir.origEn;
 
                                                 return (
-                                                    <div key={dirKey} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleToggleDirection(variant.routeId, dir.routeSeq)}
-                                                            style={{
-                                                                width: '100%',
-                                                                padding: '0.68rem 1rem',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'space-between',
-                                                                background: isDirOpen ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.12)',
-                                                                textAlign: 'left',
-                                                                color: 'white',
-                                                                gap: '0.5rem',
-                                                            }}
-                                                        >
-                                                            <div style={{ minWidth: 0, flex: 1 }}>
-                                                                <div style={{ fontSize: '0.88rem', fontWeight: 700 }}>
-                                                                    {isTC ? `往 ${destLabel}` : `To ${destLabel}`}
-                                                                </div>
-                                                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                                                                    {isTC ? `由 ${origLabel}` : `From ${origLabel}`}
-                                                                    {(isTC ? variant.descriptionTc : variant.descriptionEn) && (
-                                                                        <span> · {isTC ? variant.descriptionTc : variant.descriptionEn}</span>
-                                                                    )}
-                                                                </div>
+                                                    <button
+                                                        key={dirKey}
+                                                        type="button"
+                                                        className="station-row"
+                                                        onClick={() =>
+                                                            setSelectedBusRoute({
+                                                                mode: 'GMB',
+                                                                route: item.routeCode,
+                                                                gmbRegion: item.region,
+                                                                gmbRouteId: variant.routeId,
+                                                                gmbRouteSeq: dir.routeSeq,
+                                                                origEn: dir.origEn,
+                                                                origTc: dir.origTc,
+                                                                destEn: dir.destEn,
+                                                                destTc: dir.destTc,
+                                                            })
+                                                        }
+                                                        style={{
+                                                            width: '100%',
+                                                            padding: '0.72rem 1rem',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'space-between',
+                                                            background: 'rgba(0,0,0,0.12)',
+                                                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                                                            textAlign: 'left',
+                                                            color: 'white',
+                                                            gap: '0.5rem',
+                                                        }}
+                                                    >
+                                                        <div style={{ minWidth: 0, flex: 1 }}>
+                                                            <div style={{ fontSize: '0.88rem', fontWeight: 700 }}>
+                                                                {isTC ? `往 ${destLabel}` : `To ${destLabel}`}
                                                             </div>
-                                                            {isDirOpen ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
-                                                        </button>
-
-                                                        {isDirOpen && (
-                                                            <div>
-                                                                {isLoadingStops && (
-                                                                    <div style={{ padding: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-                                                                        <Loader2 size={15} className="spin" />
-                                                                        <span>{isTC ? '載入車站...' : 'Loading stops...'}</span>
-                                                                    </div>
+                                                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                                                {isTC ? `由 ${origLabel}` : `From ${origLabel}`}
+                                                                {(isTC ? variant.descriptionTc : variant.descriptionEn) && (
+                                                                    <span> · {isTC ? variant.descriptionTc : variant.descriptionEn}</span>
                                                                 )}
-                                                                {stops && stops.map((stop) => {
-                                                                    const station: Station = {
-                                                                        id: String(stop.stopId),
-                                                                        name: stop.nameEn,
-                                                                        nameTc: stop.nameTc,
-                                                                        line: item.routeCode,
-                                                                        mode: 'GMB',
-                                                                        gmbRegion: item.region,
-                                                                        gmbRouteId: variant.routeId,
-                                                                        gmbRouteSeq: dir.routeSeq,
-                                                                        gmbStopSeq: stop.stopSeq,
-                                                                        destEn: dir.destEn,
-                                                                        destTc: dir.destTc,
-                                                                    };
-                                                                    const favKey = getStationFavoriteKey(station);
-                                                                    const isFav = favoriteStations.some((s) => getStationFavoriteKey(s) === favKey);
-                                                                    const stopLabel = isTC ? stop.nameTc : stop.nameEn;
-
-                                                                    return (
-                                                                        <div
-                                                                            key={`${dirKey}-${stop.stopSeq}`}
-                                                                            className="station-row"
-                                                                            style={{
-                                                                                display: 'flex',
-                                                                                alignItems: 'center',
-                                                                                paddingRight: '0.75rem',
-                                                                                minHeight: '44px',
-                                                                                borderTop: '1px solid rgba(255,255,255,0.03)',
-                                                                            }}
-                                                                        >
-                                                                            <button
-                                                                                type="button"
-                                                                                aria-label={stopLabel}
-                                                                                onClick={() => setSelectedStation(station)}
-                                                                                style={{
-                                                                                    flex: 1,
-                                                                                    padding: '0.65rem 0.5rem 0.65rem 1.2rem',
-                                                                                    display: 'flex',
-                                                                                    alignItems: 'center',
-                                                                                    gap: '0.7rem',
-                                                                                    textAlign: 'left',
-                                                                                    color: 'white',
-                                                                                }}
-                                                                            >
-                                                                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', minWidth: '20px', textAlign: 'right' }}>
-                                                                                    {stop.stopSeq}
-                                                                                </span>
-                                                                                <span style={{ fontSize: '0.9rem', fontWeight: 600, flex: 1 }}>
-                                                                                    {stopLabel}
-                                                                                </span>
-                                                                            </button>
-                                                                            <button
-                                                                                type="button"
-                                                                                aria-label={isFav ? (isTC ? '取消收藏' : 'Remove from favorites') : (isTC ? '加入收藏' : 'Add to favorites')}
-                                                                                onClick={(e) => {
-                                                                                    e.stopPropagation();
-                                                                                    toggleFavorite(station);
-                                                                                }}
-                                                                                style={{
-                                                                                    padding: '4px',
-                                                                                    color: isFav ? '#f59e0b' : 'var(--text-muted)',
-                                                                                    display: 'flex',
-                                                                                    alignItems: 'center',
-                                                                                    justifyContent: 'center',
-                                                                                    flexShrink: 0,
-                                                                                }}
-                                                                            >
-                                                                                <Star size={16} fill={isFav ? '#f59e0b' : 'none'} />
-                                                                            </button>
-                                                                        </div>
-                                                                    );
-                                                                })}
                                                             </div>
-                                                        )}
-                                                    </div>
+                                                        </div>
+                                                        <ChevronRight size={16} color="var(--text-muted)" />
+                                                    </button>
                                                 );
                                             })}
                                         </div>
