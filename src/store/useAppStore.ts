@@ -10,7 +10,7 @@ export type ModeFilter = 'ALL' | 'BUS_ALL' | TransportMode;
 export type FontSize = 'small' | 'default' | 'large';
 
 export interface ActiveBusRoute {
-    mode: 'KMB' | 'CTB' | 'GMB' | 'NLB';
+    mode: 'KMB' | 'CTB' | 'GMB' | 'NLB' | 'BUS';
     route: string;
     bound?: 'O' | 'I';
     serviceType?: string;
@@ -22,6 +22,8 @@ export interface ActiveBusRoute {
     gmbRouteId?: number;
     gmbRouteSeq?: number;
     nlbRouteId?: string;
+    mtrBusDir?: string;
+    isCircular?: boolean;
     isJointKmbCtb?: boolean;
     initialStopId?: string;
 }

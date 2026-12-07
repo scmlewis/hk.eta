@@ -5,6 +5,7 @@ import { loadKmbRoutes, type KmbRoute } from '../services/kmbCatalog';
 import { loadCtbRoutes, type CtbRoute } from '../services/ctbApi';
 import { loadNlbRoutes, type NlbRoute } from '../services/nlbApi';
 import { buildJointKmbCtbRouteSet } from '../services/jointBusEta';
+import { getMtrBusDirections } from '../services/mtrBusRoute';
 import { BUS_GROUPS } from '../constants/transportData';
 import { formatEnglishTransitName } from '../utils/text';
 import { useAppStore, type ActiveBusRoute } from '../store/useAppStore';
@@ -40,7 +41,7 @@ const OP_BADGE: Record<'KMB' | 'CTB' | 'NLB' | 'BUS', { en: string; tc: string; 
 };
 
 export default function UnifiedBusBrowser({ searchQuery, onClearSearch, compactLimit }: UnifiedBusBrowserProps) {
-    const { language, setSelectedBusRoute, setModeFilter, setSearchQuery } = useAppStore();
+    const { language, setSelectedBusRoute, setModeFilter } = useAppStore();
     const isTC = language === 'TC';
     const [opFilter, setOpFilter] = useState<BusOpFilter>('ALL');
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -151,18 +152,31 @@ export default function UnifiedBusBrowser({ searchQuery, onClearSearch, compactL
             }
         }
 
-        // 4. MTR Bus
+        // 4. MTR Bus (full BusRouteView integration with directional & circular support)
         for (const g of BUS_GROUPS) {
             const routeNo = typeof g.groupName === 'string' ? g.groupName : g.groupName.en;
-            const descEn = typeof g.desc === 'string' ? g.desc : g.desc?.en;
-            const descTc = typeof g.desc === 'string' ? g.desc : g.desc?.tc;
-            list.push({
-                key: `mtrbus_${routeNo}`,
-                operator: 'BUS',
-                routeNo,
-                headlineEn: descEn || `MTR Bus ${routeNo}`,
-                headlineTc: descTc || `港鐵巴士 ${routeNo}`,
-            });
+            const dirs = getMtrBusDirections(routeNo, g.desc);
+            for (const d of dirs) {
+                list.push({
+                    key: `mtrbus_${routeNo}_${d.dir}`,
+                    operator: 'BUS',
+                    routeNo,
+                    headlineEn: d.isCircular ? `${d.origEn} (Circular)` : `To ${d.destEn}`,
+                    headlineTc: d.isCircular ? `${d.origTc}（循環線）` : `往 ${d.destTc}`,
+                    sublineEn: d.isCircular ? 'Circular Route' : `From ${d.origEn}`,
+                    sublineTc: d.isCircular ? '循環線' : `由 ${d.origTc}`,
+                    busRoute: {
+                        mode: 'BUS',
+                        route: routeNo,
+                        mtrBusDir: d.dir,
+                        isCircular: d.isCircular,
+                        origEn: d.origEn,
+                        origTc: d.origTc,
+                        destEn: d.destEn,
+                        destTc: d.destTc,
+                    },
+                });
+            }
         }
 
         return list.sort((a, b) =>
@@ -303,10 +317,6 @@ export default function UnifiedBusBrowser({ searchQuery, onClearSearch, compactL
                         onClick={() => {
                             if (item.busRoute) {
                                 setSelectedBusRoute(item.busRoute);
-                            } else {
-                                // MTR Bus: switch to MTR Bus stops view pre-filtered to this route
-                                setModeFilter('BUS');
-                                setSearchQuery(item.routeNo);
                             }
                         }}
                         style={{

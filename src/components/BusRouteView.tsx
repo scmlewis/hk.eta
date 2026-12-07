@@ -9,6 +9,9 @@ import { fetchKmbEta } from '../services/kmbApi';
 import { fetchCtbRouteStops, fetchCtbEta } from '../services/ctbApi';
 import { fetchGmbRouteVariants, fetchGmbRouteStops, fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbRouteStops, fetchNlbEta, loadNlbRoutes } from '../services/nlbApi';
+import { fetchBus } from '../services/api';
+import { normalizeStopId } from '../services/busStops';
+import { getMtrBusDirections } from '../services/mtrBusRoute';
 import { fetchMergedJointEta } from '../services/jointBusEta';
 import { getCurrentPosition, haversineDistanceKm } from '../utils/geolocation';
 import { formatEnglishTransitName } from '../utils/text';
@@ -39,6 +42,23 @@ function InlineStopEta({
     const { language } = useAppStore();
     const isTC = language === 'TC';
 
+    const isMtrBus = route.mode === 'BUS';
+
+    // Shared route-wide query for MTR Bus (1 request serves all stops on the route!)
+    const {
+        data: mtrBusAllEtas,
+        isLoading: mtrBusLoading,
+        isError: mtrBusError,
+        refetch: refetchMtrBus,
+        isFetching: mtrBusFetching,
+    } = useQuery({
+        queryKey: ['mtr-bus-route-eta', route.route, language],
+        queryFn: () => fetchBus(route.route, language),
+        enabled: isMtrBus,
+        refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
+        staleTime: QUERY_CONFIG.STALE_TIME,
+    });
+
     const queryKey = useMemo(
         () => [
             'inline-eta',
@@ -57,8 +77,9 @@ function InlineStopEta({
         [route, stop.id, stop.seq, language]
     );
 
-    const { data, isLoading, isError, refetch, isFetching } = useQuery<{ etas: ETA[]; message?: string; isMerged?: boolean }, Error>({
+    const { data: nonMtrData, isLoading: nonMtrLoading, isError: nonMtrError, refetch: refetchNonMtr, isFetching: nonMtrFetching } = useQuery<{ etas: ETA[]; message?: string; isMerged?: boolean }, Error>({
         queryKey,
+        enabled: !isMtrBus,
         queryFn: async () => {
             if ((route.mode === 'KMB' || route.mode === 'CTB') && route.isJointKmbCtb) {
                 const res = await fetchMergedJointEta({
@@ -103,6 +124,22 @@ function InlineStopEta({
         refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
         staleTime: QUERY_CONFIG.STALE_TIME,
     });
+
+    const data = useMemo(() => {
+        if (isMtrBus) {
+            const targetId = normalizeStopId(stop.id);
+            const stopEtas = (mtrBusAllEtas ?? []).filter(
+                (e) => normalizeStopId(e.stopId) === targetId
+            );
+            return { etas: stopEtas };
+        }
+        return nonMtrData;
+    }, [isMtrBus, mtrBusAllEtas, stop.id, nonMtrData]);
+
+    const isLoading = isMtrBus ? mtrBusLoading : nonMtrLoading;
+    const isError = isMtrBus ? mtrBusError : nonMtrError;
+    const isFetching = isMtrBus ? mtrBusFetching : nonMtrFetching;
+    const refetch = isMtrBus ? refetchMtrBus : refetchNonMtr;
 
     if (isLoading) {
         return (
@@ -236,7 +273,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         setExpandedStopIds(route.initialStopId ? new Set([route.initialStopId]) : new Set());
         setNearestInfo(null);
         setLocError(null);
-    }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId, route.initialStopId]);
+    }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId, route.mtrBusDir, route.initialStopId]);
 
     const toggleStopExpanded = useCallback((stopId: string) => {
         setExpandedStopIds((prev) => {
@@ -258,8 +295,14 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
             route.gmbRouteId ?? '',
             route.gmbRouteSeq ?? '',
             route.nlbRouteId ?? '',
+            route.mtrBusDir ?? '',
         ],
         queryFn: async () => {
+            if (route.mode === 'BUS') {
+                const dirs = getMtrBusDirections(route.route);
+                const chosen = dirs.find((d) => d.dir === route.mtrBusDir) ?? dirs[0];
+                return chosen?.stops ?? [];
+            }
             if (route.mode === 'KMB') {
                 const key = `${route.route}_${route.bound ?? 'O'}_${route.serviceType ?? '1'}`;
                 const list = await getKmbStopsForRoute(key);
@@ -352,6 +395,21 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                 origTc: partsTc[0],
                 destEn: partsEn[partsEn.length - 1],
                 destTc: partsTc[partsTc.length - 1],
+            });
+            return;
+        }
+        if (route.mode === 'BUS' && !route.isCircular) {
+            const dirs = getMtrBusDirections(route.route);
+            const other = dirs.find((d) => d.dir !== route.mtrBusDir);
+            if (!other) return;
+            setSelectedBusRoute({
+                ...route,
+                mtrBusDir: other.dir,
+                origEn: other.origEn,
+                origTc: other.origTc,
+                destEn: other.destEn,
+                destTc: other.destTc,
+                initialStopId: undefined,
             });
         }
     }, [route, setSelectedBusRoute]);
@@ -479,16 +537,18 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                 {isLocatingStop ? <Loader2 size={16} className="spin" /> : <LocateFixed size={16} />}
                             </button>
                         )}
-                        <button
-                            type="button"
-                            aria-label={isTC ? '切換往返方向' : 'Reverse direction'}
-                            title={isTC ? '切換往返方向' : 'Reverse direction'}
-                            onClick={handleReverseDirection}
-                            className="refresh-btn"
-                            style={{ width: '36px', height: '36px', color: 'var(--text-color)' }}
-                        >
-                            <ArrowLeftRight size={16} />
-                        </button>
+                        {!route.isCircular && (
+                            <button
+                                type="button"
+                                aria-label={isTC ? '切換往返方向' : 'Reverse direction'}
+                                title={isTC ? '切換往返方向' : 'Reverse direction'}
+                                onClick={handleReverseDirection}
+                                className="refresh-btn"
+                                style={{ width: '36px', height: '36px', color: 'var(--text-color)' }}
+                            >
+                                <ArrowLeftRight size={16} />
+                            </button>
+                        )}
                     </div>
                 </div>
 
