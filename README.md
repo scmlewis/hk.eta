@@ -1,13 +1,13 @@
 ﻿<div align="center">
 
-# Train.ETA
+# HK.ETA
 
-**Hong Kong Transit Arrival Times · 香港實時交通到站時間**
+**Hong Kong Real-Time Transit · 香港實時交通到站時間**
 
 A lightweight Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail**, **MTR Bus**, **KMB / LWB**, **Citybus**, **Green Minibus**, and **New Lantao Bus** arrival times in Hong Kong.  
 一款輕量級漸進式網頁應用程式（PWA），提供香港**港鐵**、**輕鐵**、**港鐵巴士**、**九巴 / 龍運**、**城巴**、**專線小巴**及**新大嶼山巴士**的實時到站時間資訊。
 
-**[▶ Live Demo / 線上體驗](https://scmlewis.github.io/train.eta/)**
+**[▶ Live Demo / 線上體驗](https://scmlewis.github.io/hk.eta/)**
 
 [English](#english) · [繁體中文](#繁體中文)
 
@@ -17,9 +17,9 @@ A lightweight Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail
 
 ## English
 
-### Why Train.ETA?
+### Why HK.ETA?
 
-Commuters shouldn't have to juggle multiple apps just to check when the next train or feeder bus leaves. **Train.ETA** brings live MTR, Light Rail, and MTR Bus ETAs together in one fast, mobile-first interface.
+Commuters shouldn't have to juggle multiple ad-heavy apps just to check when the next train, bus, or minibus leaves. **HK.ETA** brings live MTR, Light Rail, KMB/LWB, Citybus, MTR Bus, Green Minibus, and New Lantao Bus ETAs together in one fast, privacy-first PWA.
 
 ### Key Features
 
@@ -91,7 +91,7 @@ Issues and pull requests are welcome! Released under the **MIT License**.
 
 ### 簡介
 
-日常通勤無需在多個應用程式之間來回切換。**Train.ETA** 將**港鐵**、**輕鐵**及**港鐵巴士**的實時到站時間整合於一個快速、專為手機體驗設計的介面之中。
+日常通勤無需在多個應用程式之間來回切換。**HK.ETA** 將**港鐵**、**輕鐵**、**巴士（九巴 / 龍運 / 城巴 / 嶼巴 / 港鐵巴士）**及**專線小巴**的實時到站時間整合於一個快速、專為手機體驗設計的介面之中。
 
 ### 主要功能
 

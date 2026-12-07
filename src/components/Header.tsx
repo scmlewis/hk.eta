@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Search, ChevronLeft, X, Grid3X3 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
-import TrainEtaIcon from './icons/TrainEtaIcon';
+import HkEtaIcon from './icons/HkEtaIcon';
 import RouteKeypad from './RouteKeypad';
 
 export default function Header() {
@@ -73,7 +73,7 @@ export default function Header() {
                             <span>{isTC ? '返回' : 'Back'}</span>
                         </button>
                     ) : (
-                        <h1 className="logo-text"><TrainEtaIcon size={22} />Train.ETA</h1>
+                        <h1 className="logo-text"><HkEtaIcon size={22} />HK.ETA</h1>
                     )}
                     {!isDetailView && (
                         <>

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://scmlewis.github.io/train.eta/sitemap.xml
+Sitemap: https://scmlewis.github.io/hk.eta/sitemap.xml

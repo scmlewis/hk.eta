@@ -47,7 +47,7 @@ function App() {
 
   return (
     <HelmetProvider>
-      <SEO title={tabSeo[langKey].title.replace(/ \| Train\.ETA$/, '')} description={tabSeo[langKey].description} />
+      <SEO title={tabSeo[langKey].title.replace(/ \| HK\.ETA$/, '')} description={tabSeo[langKey].description} />
       <Header />
       <main className="content">
         {renderContent()}

@@ -1,7 +1,7 @@
 {
-  "name": "train-eta",
+  "name": "hk-eta",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "sync:gmb": "node scripts/sync-gmb-data.mjs",
     "sync:nlb": "node scripts/sync-nlb-data.mjs",
     "sync:all": "node scripts/sync-kmb-data.mjs && node scripts/sync-ctb-data.mjs && node scripts/sync-gmb-data.mjs && node scripts/sync-nlb-data.mjs",
+    "gen:brand": "node scripts/generate-brand-assets.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

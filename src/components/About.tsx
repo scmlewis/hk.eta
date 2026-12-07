@@ -129,11 +129,11 @@ export default function About() {
             <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>
                 {isTC ? (
                     <>
-                        Train.ETA 為一個輕量的香港實時交通到站資訊工具，涵蓋港鐵、輕鐵、港鐵巴士、九巴 / 龍運、城巴、專線小巴及新大嶼山巴士，提供即時到站時間、目的地篩選及自動刷新。
+                        HK.ETA 為一個輕量的香港實時交通到站資訊工具，涵蓋港鐵、輕鐵、港鐵巴士、九巴 / 龍運、城巴、專線小巴及新大嶼山巴士，提供即時到站時間、目的地篩選及自動刷新。
                     </>
                 ) : (
                     <>
-                        Train.ETA is a lightweight, zero-backend Hong Kong transit companion providing near-real-time arrival ETAs across MTR, Light Rail, MTR Bus, KMB / LWB, Citybus, Green Minibus, and New Lantao Bus.
+                        HK.ETA is a lightweight, zero-backend Hong Kong transit companion providing near-real-time arrival ETAs across MTR, Light Rail, MTR Bus, KMB / LWB, Citybus, Green Minibus, and New Lantao Bus.
                     </>
                 )}
             </p>
@@ -201,7 +201,7 @@ export default function About() {
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', margin: '1.25rem 0 0', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {[
                     { href: 'https://github.com/scmlewis', label: 'scmlewis' },
-                    { href: 'https://github.com/scmlewis/train.eta', label: 'scmlewis/train.eta' },
+                    { href: 'https://github.com/scmlewis/hk.eta', label: 'scmlewis/hk.eta' },
                 ].map(link => (
                     <a
                         key={link.href}

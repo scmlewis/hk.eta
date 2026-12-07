@@ -3,9 +3,9 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  // For GitHub Pages: use '/train.eta/' for this project repo
+  // For GitHub Pages: use '/hk.eta/' for this project repo
   // or '/' if deploying to a user/org page
-  base: process.env.VITE_BASE_URL || '/train.eta/',
+  base: process.env.VITE_BASE_URL || '/hk.eta/',
   server: {
     proxy: {
       '/api/bus': {
@@ -20,27 +20,27 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Train.ETA — Hong Kong Transit Arrival Times',
-        short_name: 'Train.ETA',
+        name: 'HK.ETA — Hong Kong Real-Time Transit',
+        short_name: 'HK.ETA',
         description: 'Live arrival times for Hong Kong MTR, Light Rail, MTR Bus, KMB, Citybus, Green Minibus, and NLB.',
-        theme_color: '#1a1a1a',
-        background_color: '#1a1a1a',
+        theme_color: '#0b0f1a',
+        background_color: '#0b0f1a',
         display: 'standalone',
-        scope: '/train.eta/',
-        start_url: '/train.eta/',
+        scope: '/hk.eta/',
+        start_url: '/hk.eta/',
         icons: [
           {
-            src: '/train.eta/pwa-192x192.png',
+            src: '/hk.eta/pwa-192x192.png',
             sizes: '192x192',
             type: 'image/png',
           },
           {
-            src: '/train.eta/pwa-512x512.png',
+            src: '/hk.eta/pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
           },
           {
-            src: '/train.eta/pwa-512x512.png',
+            src: '/hk.eta/pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable',

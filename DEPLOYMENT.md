@@ -2,13 +2,13 @@
 
 ## ✅ Code Repository Status
 
-Your code has been successfully pushed to GitHub at: **https://github.com/scmlewis/train.eta**
+Your code has been successfully pushed to GitHub at: **https://github.com/scmlewis/hk.eta**
 
 ## 🚀 Next Steps to Enable GitHub Pages
 
 ### Step 1: Configure GitHub Pages (Manual)
 
-1. Go to your repository: https://github.com/scmlewis/train.eta/settings/pages
+1. Go to your repository: https://github.com/scmlewis/hk.eta/settings/pages
 2. Under **Build and deployment**:
    - **Source**: Select **GitHub Actions** 
    - This will use the workflow file we created automatically
@@ -29,7 +29,7 @@ You can trigger it manually:
 ### Step 3: Access Your Site
 
 After successful deployment, your site will be available at:
-- **https://scmlewis.github.io/train.eta**
+- **https://scmlewis.github.io/hk.eta**
 
 (It may take 1-2 minutes for the site to be live after first deployment)
 
@@ -43,7 +43,7 @@ After successful deployment, your site will be available at:
 ## ⚙️ Customization Notes
 
 ### Base URL
-The app is configured with `base: '/Train_ETA/'` in `vite.config.ts`. Since your repository is named `train.eta`, you may want to adjust this if needed.
+The app is configured with `base: '/hk.eta/'` in `vite.config.ts` to match the `hk.eta` repository name.
 
 ### Deployment Speed
 - First deployment: 2-3 minutes

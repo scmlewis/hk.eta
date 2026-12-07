@@ -23,7 +23,7 @@ async function main() {
   const res = await fetch(`${BASE_URL}/route`, {
     headers: {
       Accept: 'application/json',
-      'User-Agent': 'Train.ETA/1.0 (+https://github.com/scmlewis/train.eta)',
+      'User-Agent': 'HK.ETA/1.0 (+https://github.com/scmlewis/hk.eta)',
     },
   });
   if (!res.ok) {

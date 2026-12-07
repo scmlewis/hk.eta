@@ -134,6 +134,18 @@ interface AppState {
     setIsBottomSheetOpen: (open: boolean) => void;
 }
 
+// Seamlessly preserve saved favorites/preferences when migrating from Train.ETA to HK.ETA
+if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+        if (!window.localStorage.getItem('hk-eta-storage')) {
+            const legacy = window.localStorage.getItem('train-eta-storage');
+            if (legacy) window.localStorage.setItem('hk-eta-storage', legacy);
+        }
+    } catch {
+        // ignore storage access restrictions
+    }
+}
+
 export const useAppStore = create<AppState>()(
     persist(
         (set) => ({
@@ -190,7 +202,7 @@ export const useAppStore = create<AppState>()(
             setIsBottomSheetOpen: (open) => set({ isBottomSheetOpen: open }),
         }),
         {
-            name: 'train-eta-storage',
+            name: 'hk-eta-storage',
             version: PERSIST_VERSION,
             migrate: (persistedState) => migratePersistedState(persistedState) as AppState,
             // Only persist user preferences and favourites — not ephemeral location state
