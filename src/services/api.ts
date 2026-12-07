@@ -286,6 +286,7 @@ export function normalizeBus(data: RawBusResponse, lang: 'EN' | 'TC' = 'EN'): (E
                         destination: destination ?? '',
                         time: absTime,
                         tti: normalizedTti,
+                        ttiMinutes: Math.round(departureSecs / 60),
                         ...(status ? { status } : {}),
                         platform: stop.busStopId,
                         stopId: stop.busStopId ?? '',

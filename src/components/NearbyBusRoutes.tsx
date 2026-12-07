@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Bus } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { fetchKmbStopEta } from '../services/kmbApi';
+import { fetchBus } from '../services/api';
+import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
 import { formatEnglishTransitName } from '../utils/text';
 import type { NearbyBusRouteItem } from '../services/nearbyBusRoutes';
@@ -31,11 +33,12 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
     const { language, setSelectedBusRoute } = useAppStore();
     const isTC = language === 'TC';
 
-    // Collect up to 8 unique physical stops to batch-fetch live stop-wide ETAs
-    const uniqueStopIds = useMemo(() => {
+    // Collect unique KMB physical stops & unique MTR Bus routes for batch live ETA fetch
+    const uniqueKmbStopIds = useMemo(() => {
         const seen = new Set<string>();
         const ids: string[] = [];
         for (const item of items) {
+            if (item.mode !== 'KMB') continue;
             if (!seen.has(item.stopId)) {
                 seen.add(item.stopId);
                 ids.push(item.stopId);
@@ -45,31 +48,64 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
         return ids;
     }, [items]);
 
+    const uniqueMtrBusRoutes = useMemo(() => {
+        const seen = new Set<string>();
+        const routes: string[] = [];
+        for (const item of items) {
+            if (item.mode !== 'BUS') continue;
+            if (!seen.has(item.route)) {
+                seen.add(item.route);
+                routes.push(item.route);
+                if (routes.length >= 8) break;
+            }
+        }
+        return routes;
+    }, [items]);
+
     const { data: etasByStopRoute, isLoading } = useQuery<Record<string, ETA[]>>({
-        queryKey: ['nearby-bus-stop-etas', uniqueStopIds.join(','), language],
+        queryKey: ['nearby-bus-stop-etas', uniqueKmbStopIds.join(','), uniqueMtrBusRoutes.join(','), language],
         queryFn: async () => {
-            const results = await Promise.all(
-                uniqueStopIds.map(async (stopId) => {
-                    try {
-                        const res = await fetchKmbStopEta(stopId, language);
-                        return { stopId, etas: res.etas };
-                    } catch {
-                        return { stopId, etas: [] as ETA[] };
-                    }
-                })
-            );
+            const [kmbResults, mtrBusResults] = await Promise.all([
+                Promise.all(
+                    uniqueKmbStopIds.map(async (stopId) => {
+                        try {
+                            const res = await fetchKmbStopEta(stopId, language);
+                            return { stopId, etas: res.etas };
+                        } catch {
+                            return { stopId, etas: [] as ETA[] };
+                        }
+                    })
+                ),
+                Promise.all(
+                    uniqueMtrBusRoutes.map(async (routeNo) => {
+                        try {
+                            const etas = await fetchBus(routeNo, language);
+                            return { routeNo, etas };
+                        } catch {
+                            return { routeNo, etas: [] as (ETA & { stopId: string })[] };
+                        }
+                    })
+                ),
+            ]);
             const map: Record<string, ETA[]> = {};
-            for (const { stopId, etas } of results) {
+            for (const { stopId, etas } of kmbResults) {
                 for (const eta of etas) {
                     if (!eta.routeNo) continue;
-                    const key = `${stopId}_${eta.routeNo.toUpperCase()}`;
+                    const key = `KMB_${stopId}_${eta.routeNo.toUpperCase()}`;
+                    if (!map[key]) map[key] = [];
+                    map[key].push(eta);
+                }
+            }
+            for (const { routeNo, etas } of mtrBusResults) {
+                for (const eta of etas) {
+                    const key = `BUS_${normalizeStopId(eta.stopId)}_${routeNo.toUpperCase()}`;
                     if (!map[key]) map[key] = [];
                     map[key].push(eta);
                 }
             }
             return map;
         },
-        enabled: uniqueStopIds.length > 0,
+        enabled: uniqueKmbStopIds.length > 0 || uniqueMtrBusRoutes.length > 0,
         refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
         staleTime: QUERY_CONFIG.STALE_TIME,
     });
@@ -106,24 +142,45 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
 
             {/* Route rows */}
             {items.map((item, idx) => {
+                const isMtrBus = item.mode === 'BUS';
                 const dest = isTC ? item.destTc : formatEnglishTransitName(item.destEn);
                 const stopName = isTC ? item.stopNameTc : formatEnglishTransitName(item.stopNameEn);
-                const liveKey = `${item.stopId}_${item.route.toUpperCase()}`;
+                const liveKey = isMtrBus
+                    ? `BUS_${normalizeStopId(item.stopId)}_${item.route.toUpperCase()}`
+                    : `KMB_${item.stopId}_${item.route.toUpperCase()}`;
                 const liveEtas = (etasByStopRoute?.[liveKey] ?? []).filter(
                     (e) => typeof e.ttiMinutes === 'number'
                 );
 
+                const badgeBg = isMtrBus
+                    ? 'rgba(16,185,129,0.16)'
+                    : item.isJointKmbCtb
+                        ? 'rgba(234,179,8,0.16)'
+                        : 'rgba(239,68,68,0.16)';
+                const badgeBorder = isMtrBus
+                    ? 'rgba(16,185,129,0.4)'
+                    : item.isJointKmbCtb
+                        ? 'rgba(234,179,8,0.4)'
+                        : 'rgba(239,68,68,0.35)';
+                const badgeColor = isMtrBus
+                    ? '#6ee7b7'
+                    : item.isJointKmbCtb
+                        ? '#fde047'
+                        : '#fca5a5';
+
                 return (
                     <button
-                        key={`${item.route}_${item.bound}_${item.stopId}`}
+                        key={`${item.mode}_${item.route}_${item.bound ?? item.mtrBusDir ?? ''}_${item.stopId}`}
                         type="button"
                         className="station-row"
                         onClick={() =>
                             setSelectedBusRoute({
-                                mode: 'KMB',
+                                mode: item.mode,
                                 route: item.route,
                                 bound: item.bound,
                                 serviceType: item.serviceType,
+                                mtrBusDir: item.mtrBusDir,
+                                isCircular: item.isCircular,
                                 origEn: item.origEn,
                                 origTc: item.origTc,
                                 destEn: item.destEn,
@@ -150,9 +207,9 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                                     minWidth: '50px',
                                     padding: '0.2rem 0.4rem',
                                     borderRadius: '7px',
-                                    background: item.isJointKmbCtb ? 'rgba(234,179,8,0.16)' : 'rgba(239,68,68,0.16)',
-                                    border: `1px solid ${item.isJointKmbCtb ? 'rgba(234,179,8,0.4)' : 'rgba(239,68,68,0.35)'}`,
-                                    color: item.isJointKmbCtb ? '#fde047' : '#fca5a5',
+                                    background: badgeBg,
+                                    border: `1px solid ${badgeBorder}`,
+                                    color: badgeColor,
                                     fontWeight: 800,
                                     fontSize: '0.88rem',
                                     textAlign: 'center',

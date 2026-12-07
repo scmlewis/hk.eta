@@ -29,7 +29,7 @@ export interface ActiveBusRoute {
 }
 
 /** Bump whenever persisted state needs a migration. */
-export const PERSIST_VERSION = 3;
+export const PERSIST_VERSION = 4;
 
 // Station codes that were replaced in the MTR feed. Persisted favourites and the
 // last selected station may still carry the old ids, so map them on rehydrate.
@@ -70,8 +70,16 @@ export function migratePersistedState(persistedState: unknown): unknown {
 
     // Migrate legacy operator-only tabs ('MTR' | 'LRT' | 'BUS') into TRANSIT + activeModeFilter
     if (typeof state.currentTab === 'string' && LEGACY_MODE_TABS.has(state.currentTab)) {
-        next.activeModeFilter = state.currentTab as ModeFilter;
+        const legacy = state.currentTab;
+        next.activeModeFilter = (legacy === 'BUS' || legacy === 'KMB' || legacy === 'CTB' || legacy === 'NLB')
+            ? 'BUS_ALL'
+            : (legacy as ModeFilter);
         next.currentTab = 'TRANSIT';
+    } else if (
+        typeof state.activeModeFilter === 'string' &&
+        (state.activeModeFilter === 'BUS' || state.activeModeFilter === 'KMB' || state.activeModeFilter === 'CTB' || state.activeModeFilter === 'NLB')
+    ) {
+        next.activeModeFilter = 'BUS_ALL';
     }
 
     if ('selectedStation' in state) {

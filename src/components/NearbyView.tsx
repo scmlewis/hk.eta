@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { LocateFixed, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
-import { findNearbyKmbRoutes, type NearbyBusRouteItem } from '../services/nearbyBusRoutes';
+import { findNearbyBusRoutes, type NearbyBusRouteItem } from '../services/nearbyBusRoutes';
 import NearbyStations from './NearbyStations';
 import NearbyBusRoutes from './NearbyBusRoutes';
 
@@ -27,12 +27,12 @@ export default function NearbyView() {
         setIsLocating(true);
         try {
             const coords = await getCurrentPosition();
-            const [railAndMtrBus, kmbRoutes] = await Promise.all([
+            const [railAndMtrBus, busRoutes] = await Promise.all([
                 Promise.resolve(findNearestStations(coords.latitude, coords.longitude, 5, null)),
-                findNearbyKmbRoutes(coords.latitude, coords.longitude).catch(() => [] as NearbyBusRouteItem[]),
+                findNearbyBusRoutes(coords.latitude, coords.longitude).catch(() => [] as NearbyBusRouteItem[]),
             ]);
             setNearbyStations(railAndMtrBus);
-            setNearbyBusRoutes(kmbRoutes);
+            setNearbyBusRoutes(busRoutes);
         } catch (err) {
             setLocationError(typeof err === 'string' ? err : 'Unable to get location.');
         }
@@ -171,13 +171,13 @@ export default function NearbyView() {
                 <NearbyBusRoutes items={nearbyBusRoutes} />
             )}
 
-            {/* MTR / Light Rail / MTR Bus nearby stations */}
-            {nearbyStations && (showRail || (modeFilter === 'BUS' && (nearbyStations.BUS?.length ?? 0) > 0)) && (
+            {/* MTR / Light Rail nearby stations */}
+            {nearbyStations && showRail && (
                 <NearbyStations
                     stations={{
                         MTR: modeFilter === 'ALL' || modeFilter === 'MTR' ? nearbyStations.MTR : [],
                         LRT: modeFilter === 'ALL' || modeFilter === 'LRT' ? nearbyStations.LRT : [],
-                        BUS: modeFilter === 'ALL' || modeFilter === 'BUS' ? nearbyStations.BUS : [],
+                        BUS: [],
                         KMB: [],
                     }}
                 />

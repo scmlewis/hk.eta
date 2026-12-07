@@ -22,11 +22,16 @@ describe('persisted state migration', () => {
         expect(migrated.favoriteStations.map(s => s.id)).toEqual(['LOP', 'SHM', 'PRE']);
     });
 
-    it('migrates legacy operator tabs to TRANSIT + activeModeFilter', () => {
-        const persisted = { currentTab: 'BUS', language: 'EN' };
-        const migrated = migratePersistedState(persisted) as Record<string, unknown>;
-        expect(migrated.currentTab).toBe('TRANSIT');
-        expect(migrated.activeModeFilter).toBe('BUS');
+    it('migrates legacy operator tabs to TRANSIT + unified activeModeFilter', () => {
+        const persistedBus = { currentTab: 'BUS', language: 'EN' };
+        const migratedBus = migratePersistedState(persistedBus) as Record<string, unknown>;
+        expect(migratedBus.currentTab).toBe('TRANSIT');
+        expect(migratedBus.activeModeFilter).toBe('BUS_ALL');
+
+        const persistedMtr = { currentTab: 'MTR', language: 'EN' };
+        const migratedMtr = migratePersistedState(persistedMtr) as Record<string, unknown>;
+        expect(migratedMtr.currentTab).toBe('TRANSIT');
+        expect(migratedMtr.activeModeFilter).toBe('MTR');
     });
 
     it('leaves unrelated state untouched', () => {
