@@ -19,6 +19,7 @@ export default function Header() {
         if (currentTab === 'FAV') return isTC ? '收藏' : 'Fav';
         if (currentTab === 'SETTINGS') return isTC ? '設定' : 'Settings';
         if (activeModeFilter === 'ALL') return isTC ? '全部交通' : 'All Transit';
+        if (activeModeFilter === 'BUS_ALL') return isTC ? '巴士' : 'Bus';
         const op = OPERATORS[activeModeFilter];
         if (!op) return isTC ? '全部交通' : 'All Transit';
         return isTC ? op.shortTc : op.shortEn;
@@ -26,7 +27,10 @@ export default function Header() {
 
     const getSearchPlaceholder = (): string => {
         if (activeModeFilter === 'ALL') {
-            return isTC ? '搜尋港鐵、輕鐵、九巴、城巴或小巴' : 'Search MTR, LRT, KMB, Citybus, GMB...';
+            return isTC ? '搜尋港鐵、輕鐵、巴士或小巴' : 'Search MTR, LRT, Bus, Minibus...';
+        }
+        if (activeModeFilter === 'BUS_ALL') {
+            return isTC ? '搜尋巴士路線或目的地（九巴/城巴/嶼巴）' : 'Search Bus Route or Destination...';
         }
         if (activeModeFilter === 'MTR') {
             return isTC ? '搜尋港鐵車站' : 'Search MTR Station';

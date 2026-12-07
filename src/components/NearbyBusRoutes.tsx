@@ -1,0 +1,211 @@
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Bus } from 'lucide-react';
+import { useAppStore } from '../store/useAppStore';
+import { fetchKmbStopEta } from '../services/kmbApi';
+import { QUERY_CONFIG } from '../constants/config';
+import { formatEnglishTransitName } from '../utils/text';
+import type { NearbyBusRouteItem } from '../services/nearbyBusRoutes';
+import type { ETA } from '../types/eta';
+
+interface NearbyBusRoutesProps {
+    items: NearbyBusRouteItem[];
+}
+
+function formatDist(km: number): string {
+    return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+}
+
+function formatEtaPill(eta: ETA, isTC: boolean): { text: string; urgent: boolean } {
+    const isUrgent = eta.status === 'ARRIVING' || eta.ttiMinutes === 0 || eta.ttiMinutes === 1;
+    if (eta.status === 'ARRIVING' || eta.ttiMinutes === 0) {
+        return { text: isTC ? '即將' : 'Due', urgent: true };
+    }
+    if (typeof eta.ttiMinutes === 'number') {
+        return { text: isTC ? `${eta.ttiMinutes}分` : `${eta.ttiMinutes}m`, urgent: isUrgent };
+    }
+    return { text: eta.time || '--', urgent: false };
+}
+
+export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
+    const { language, setSelectedBusRoute } = useAppStore();
+    const isTC = language === 'TC';
+
+    // Collect up to 8 unique physical stops to batch-fetch live stop-wide ETAs
+    const uniqueStopIds = useMemo(() => {
+        const seen = new Set<string>();
+        const ids: string[] = [];
+        for (const item of items) {
+            if (!seen.has(item.stopId)) {
+                seen.add(item.stopId);
+                ids.push(item.stopId);
+                if (ids.length >= 8) break;
+            }
+        }
+        return ids;
+    }, [items]);
+
+    const { data: etasByStopRoute, isLoading } = useQuery<Record<string, ETA[]>>({
+        queryKey: ['nearby-bus-stop-etas', uniqueStopIds.join(','), language],
+        queryFn: async () => {
+            const results = await Promise.all(
+                uniqueStopIds.map(async (stopId) => {
+                    try {
+                        const res = await fetchKmbStopEta(stopId, language);
+                        return { stopId, etas: res.etas };
+                    } catch {
+                        return { stopId, etas: [] as ETA[] };
+                    }
+                })
+            );
+            const map: Record<string, ETA[]> = {};
+            for (const { stopId, etas } of results) {
+                for (const eta of etas) {
+                    if (!eta.routeNo) continue;
+                    const key = `${stopId}_${eta.routeNo.toUpperCase()}`;
+                    if (!map[key]) map[key] = [];
+                    map[key].push(eta);
+                }
+            }
+            return map;
+        },
+        enabled: uniqueStopIds.length > 0,
+        refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
+        staleTime: QUERY_CONFIG.STALE_TIME,
+    });
+
+    if (items.length === 0) return null;
+
+    return (
+        <div
+            style={{
+                borderRadius: '14px',
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                overflow: 'hidden',
+            }}
+        >
+            {/* Header */}
+            <div
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.6rem 0.9rem 0.5rem',
+                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                }}
+            >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--kmb-color)', fontSize: '0.76rem', fontWeight: 700, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                    <Bus size={14} />
+                    <span>{isTC ? '附近巴士路線' : 'Nearby Bus Routes'}</span>
+                </div>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                    {isTC ? `${items.length} 條路線` : `${items.length} routes`}
+                </span>
+            </div>
+
+            {/* Route rows */}
+            {items.map((item, idx) => {
+                const dest = isTC ? item.destTc : formatEnglishTransitName(item.destEn);
+                const stopName = isTC ? item.stopNameTc : formatEnglishTransitName(item.stopNameEn);
+                const liveKey = `${item.stopId}_${item.route.toUpperCase()}`;
+                const liveEtas = (etasByStopRoute?.[liveKey] ?? []).filter(
+                    (e) => typeof e.ttiMinutes === 'number'
+                );
+
+                return (
+                    <button
+                        key={`${item.route}_${item.bound}_${item.stopId}`}
+                        type="button"
+                        className="station-row"
+                        onClick={() =>
+                            setSelectedBusRoute({
+                                mode: 'KMB',
+                                route: item.route,
+                                bound: item.bound,
+                                serviceType: item.serviceType,
+                                origEn: item.origEn,
+                                origTc: item.origTc,
+                                destEn: item.destEn,
+                                destTc: item.destTc,
+                                isJointKmbCtb: item.isJointKmbCtb,
+                                initialStopId: item.stopId,
+                            })
+                        }
+                        style={{
+                            width: '100%',
+                            padding: '0.68rem 0.9rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.65rem',
+                            textAlign: 'left',
+                            color: 'white',
+                            borderBottom: idx === items.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.04)',
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+                            <span
+                                style={{
+                                    minWidth: '50px',
+                                    padding: '0.2rem 0.4rem',
+                                    borderRadius: '7px',
+                                    background: item.isJointKmbCtb ? 'rgba(234,179,8,0.16)' : 'rgba(239,68,68,0.16)',
+                                    border: `1px solid ${item.isJointKmbCtb ? 'rgba(234,179,8,0.4)' : 'rgba(239,68,68,0.35)'}`,
+                                    color: item.isJointKmbCtb ? '#fde047' : '#fca5a5',
+                                    fontWeight: 800,
+                                    fontSize: '0.88rem',
+                                    textAlign: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                {item.route}
+                            </span>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ fontSize: '0.92rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    {isTC ? `往 ${dest}` : `To ${dest}`}
+                                </div>
+                                <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '0.06rem' }}>
+                                    {stopName} · {formatDist(item.distanceKm)}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Live ETA pills */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0 }}>
+                            {isLoading ? (
+                                <span className="shimmer" style={{ width: '44px', height: '20px', display: 'inline-block' }} />
+                            ) : liveEtas.length > 0 ? (
+                                liveEtas.slice(0, 2).map((eta, i) => {
+                                    const pill = formatEtaPill(eta, isTC);
+                                    return (
+                                        <span
+                                            key={eta.id}
+                                            style={{
+                                                fontSize: i === 0 ? '0.8rem' : '0.72rem',
+                                                fontWeight: i === 0 ? 800 : 600,
+                                                padding: i === 0 ? '0.18rem 0.45rem' : '0.16rem 0.35rem',
+                                                borderRadius: '6px',
+                                                background: i === 0
+                                                    ? (pill.urgent ? 'rgba(16,185,129,0.18)' : 'rgba(59,130,246,0.16)')
+                                                    : 'rgba(255,255,255,0.05)',
+                                                color: i === 0
+                                                    ? (pill.urgent ? '#10b981' : '#e2e8f0')
+                                                    : 'var(--text-muted)',
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {pill.text}
+                                        </span>
+                                    );
+                                })
+                            ) : (
+                                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', opacity: 0.6 }}>--</span>
+                            )}
+                        </div>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}

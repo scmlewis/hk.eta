@@ -2,10 +2,11 @@ import { useState, useCallback, useEffect } from 'react';
 import { LocateFixed, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
-import { loadKmbStops } from '../services/kmbCatalog';
-import { OPERATOR_ORDER, OPERATORS } from '../constants/operators';
-import type { TransportMode } from '../types/eta';
+import { findNearbyKmbRoutes, type NearbyBusRouteItem } from '../services/nearbyBusRoutes';
 import NearbyStations from './NearbyStations';
+import NearbyBusRoutes from './NearbyBusRoutes';
+
+type NearbyFilter = 'ALL' | 'MTR' | 'LRT' | 'BUS';
 
 export default function NearbyView() {
     const {
@@ -18,18 +19,20 @@ export default function NearbyView() {
         setLocationError,
     } = useAppStore();
     const isTC = language === 'TC';
-    const [modeFilter, setModeFilter] = useState<'ALL' | TransportMode>('ALL');
+    const [modeFilter, setModeFilter] = useState<NearbyFilter>('ALL');
+    const [nearbyBusRoutes, setNearbyBusRoutes] = useState<NearbyBusRouteItem[]>([]);
 
     const locate = useCallback(async () => {
         if (isLocating) return;
         setIsLocating(true);
         try {
-            const [coords, kmbStops] = await Promise.all([
-                getCurrentPosition(),
-                loadKmbStops().catch(() => null),
+            const coords = await getCurrentPosition();
+            const [railAndMtrBus, kmbRoutes] = await Promise.all([
+                Promise.resolve(findNearestStations(coords.latitude, coords.longitude, 5, null)),
+                findNearbyKmbRoutes(coords.latitude, coords.longitude).catch(() => [] as NearbyBusRouteItem[]),
             ]);
-            const results = findNearestStations(coords.latitude, coords.longitude, 5, kmbStops);
-            setNearbyStations(results);
+            setNearbyStations(railAndMtrBus);
+            setNearbyBusRoutes(kmbRoutes);
         } catch (err) {
             setLocationError(typeof err === 'string' ? err : 'Unable to get location.');
         }
@@ -37,43 +40,43 @@ export default function NearbyView() {
 
     // Auto-locate once when entering Nearby tab if we don't have results or an error yet
     useEffect(() => {
-        if (!nearbyStations && !isLocating && !locationError) {
-            locate();
-        }
+        if (nearbyStations || isLocating || locationError) return;
+        const timer = window.setTimeout(() => {
+            void locate();
+        }, 0);
+        return () => window.clearTimeout(timer);
     }, [nearbyStations, isLocating, locationError, locate]);
 
-    const totalCount = nearbyStations
+    const railCount = nearbyStations
         ? (nearbyStations.MTR?.length ?? 0) +
           (nearbyStations.LRT?.length ?? 0) +
-          (nearbyStations.BUS?.length ?? 0) +
-          (nearbyStations.KMB?.length ?? 0)
+          (nearbyStations.BUS?.length ?? 0)
         : 0;
+    const totalCount = railCount + nearbyBusRoutes.length;
+
+    const showRail = modeFilter === 'ALL' || modeFilter === 'MTR' || modeFilter === 'LRT';
+    const showBus = modeFilter === 'ALL' || modeFilter === 'BUS';
 
     return (
         <div className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            {/* Top controls: mode filter pills + refresh */}
+            {/* Top controls: clean mode filter pills + refresh */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <div className="filter-container" style={{ flex: 1, paddingBottom: 0 }}>
-                    <button
-                        type="button"
-                        className={`filter-pill ${modeFilter === 'ALL' ? 'active' : ''}`}
-                        onClick={() => setModeFilter('ALL')}
-                    >
-                        {isTC ? '全部' : 'All'}
-                    </button>
-                    {OPERATOR_ORDER.map((mode) => {
-                        const op = OPERATORS[mode];
-                        return (
-                            <button
-                                key={mode}
-                                type="button"
-                                className={`filter-pill ${modeFilter === mode ? 'active' : ''}`}
-                                onClick={() => setModeFilter(mode)}
-                            >
-                                {isTC ? op.shortTc : op.shortEn}
-                            </button>
-                        );
-                    })}
+                    {([
+                        { id: 'ALL', en: 'All', tc: '全部' },
+                        { id: 'MTR', en: 'MTR', tc: '港鐵' },
+                        { id: 'LRT', en: 'Light Rail', tc: '輕鐵' },
+                        { id: 'BUS', en: 'Bus', tc: '巴士' },
+                    ] as const).map((pill) => (
+                        <button
+                            key={pill.id}
+                            type="button"
+                            className={`filter-pill ${modeFilter === pill.id ? 'active' : ''}`}
+                            onClick={() => setModeFilter(pill.id)}
+                        >
+                            {isTC ? pill.tc : pill.en}
+                        </button>
+                    ))}
                 </div>
                 <button
                     type="button"
@@ -129,7 +132,7 @@ export default function NearbyView() {
                 >
                     <Loader2 size={28} className="spin" style={{ color: '#38bdf8' }} />
                     <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                        {isTC ? '正在搜尋附近車站...' : 'Finding nearby stops...'}
+                        {isTC ? '正在搜尋附近車站及路線...' : 'Finding nearby stops & routes...'}
                     </span>
                 </div>
             )}
@@ -149,8 +152,8 @@ export default function NearbyView() {
                     <LocateFixed size={32} style={{ color: '#38bdf8' }} />
                     <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)', maxWidth: '280px' }}>
                         {isTC
-                            ? '於裝置本地計算 3 公里內最近的港鐵、輕鐵、港鐵巴士及九巴車站。'
-                            : 'Find the closest MTR, Light Rail, MTR Bus, and KMB stops within 3 km — calculated locally on your device.'}
+                            ? '於裝置本地計算附近的港鐵、輕鐵及巴士路線，定位資料絕不會上傳。'
+                            : 'Find nearby MTR, Light Rail, and Bus routes — calculated locally on your device.'}
                     </p>
                     <button
                         type="button"
@@ -163,8 +166,21 @@ export default function NearbyView() {
                 </div>
             )}
 
-            {nearbyStations && totalCount > 0 && (
-                <NearbyStations stations={nearbyStations} filterMode={modeFilter} />
+            {/* Route-first Live Nearby Bus section */}
+            {showBus && nearbyBusRoutes.length > 0 && (
+                <NearbyBusRoutes items={nearbyBusRoutes} />
+            )}
+
+            {/* MTR / Light Rail / MTR Bus nearby stations */}
+            {nearbyStations && (showRail || (modeFilter === 'BUS' && (nearbyStations.BUS?.length ?? 0) > 0)) && (
+                <NearbyStations
+                    stations={{
+                        MTR: modeFilter === 'ALL' || modeFilter === 'MTR' ? nearbyStations.MTR : [],
+                        LRT: modeFilter === 'ALL' || modeFilter === 'LRT' ? nearbyStations.LRT : [],
+                        BUS: modeFilter === 'ALL' || modeFilter === 'BUS' ? nearbyStations.BUS : [],
+                        KMB: [],
+                    }}
+                />
             )}
 
             {nearbyStations && totalCount === 0 && (

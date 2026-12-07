@@ -223,7 +223,9 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const isTC = language === 'TC';
     const op = OPERATORS[route.mode];
 
-    const [expandedStopIds, setExpandedStopIds] = useState<Set<string>>(() => new Set());
+    const [expandedStopIds, setExpandedStopIds] = useState<Set<string>>(
+        () => (route.initialStopId ? new Set([route.initialStopId]) : new Set())
+    );
     const [nearestInfo, setNearestInfo] = useState<{ stopId: string; distKm: number } | null>(null);
     const [isLocatingStop, setIsLocatingStop] = useState(false);
     const [locError, setLocError] = useState<string | null>(null);
@@ -231,10 +233,10 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
 
     // Reset expanded stops when route/direction changes
     useEffect(() => {
-        setExpandedStopIds(new Set());
+        setExpandedStopIds(route.initialStopId ? new Set([route.initialStopId]) : new Set());
         setNearestInfo(null);
         setLocError(null);
-    }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId]);
+    }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId, route.initialStopId]);
 
     const toggleStopExpanded = useCallback((stopId: string) => {
         setExpandedStopIds((prev) => {

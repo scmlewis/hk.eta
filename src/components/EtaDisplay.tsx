@@ -76,7 +76,7 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
         (mode as TransportMode | undefined) ??
         selectedStation?.mode ??
         legacyTabMode ??
-        (activeModeFilter && activeModeFilter !== 'ALL' ? activeModeFilter : 'MTR');
+        (activeModeFilter && activeModeFilter !== 'ALL' && activeModeFilter !== 'BUS_ALL' ? activeModeFilter : 'MTR');
     const [selectedFilterIndex, setSelectedFilterIndex] = useState<number | null>(null);
     const [activeLine, setActiveLine] = useState<string | null>(line || null);
     const lang = language.toLowerCase() as 'en' | 'tc';

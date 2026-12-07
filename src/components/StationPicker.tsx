@@ -7,6 +7,7 @@ import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
 import { useMTRLineStatus, type LineStatus } from '../hooks/useMTRLineStatus';
 import EtaDisplay from './EtaDisplay';
 import FavoriteEtaCard from './FavoriteEtaCard';
+import UnifiedBusBrowser from './UnifiedBusBrowser';
 import KmbBrowser from './KmbBrowser';
 import CtbBrowser from './CtbBrowser';
 import GmbBrowser from './GmbBrowser';
@@ -139,7 +140,7 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 
 export default function StationList({ currentTab }: { currentTab: string }) {
     const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, toggleFavorite } = useAppStore();
-    const effectiveMode: 'ALL' | TransportMode =
+    const effectiveMode: 'ALL' | 'BUS_ALL' | TransportMode =
         currentTab === 'TRANSIT'
             ? activeModeFilter
             : (['MTR', 'LRT', 'BUS', 'KMB', 'CTB', 'GMB', 'NLB'].includes(currentTab) ? (currentTab as TransportMode) : activeModeFilter);
@@ -747,34 +748,40 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         );
     }
 
+    const isBusFamilyMode = effectiveMode === 'BUS_ALL' || effectiveMode === 'BUS' || effectiveMode === 'KMB' || effectiveMode === 'CTB' || effectiveMode === 'NLB';
+
     const modeFilterBar = currentTab === 'TRANSIT' ? (
         <div className="filter-container" role="tablist" aria-label={language === 'TC' ? '交通模式篩選' : 'Transport mode filter'} style={{ marginBottom: '0.25rem' }}>
-            <button
-                type="button"
-                role="tab"
-                aria-selected={effectiveMode === 'ALL'}
-                className={`filter-pill ${effectiveMode === 'ALL' ? 'active' : ''}`}
-                onClick={() => setModeFilter('ALL')}
-            >
-                {language === 'TC' ? '全部' : 'All'}
-            </button>
-            {OPERATOR_ORDER.map((mode) => {
-                const op = OPERATORS[mode];
-                return (
-                    <button
-                        key={mode}
-                        type="button"
-                        role="tab"
-                        aria-selected={effectiveMode === mode}
-                        className={`filter-pill ${effectiveMode === mode ? 'active' : ''}`}
-                        onClick={() => setModeFilter(mode)}
-                    >
-                        {language === 'TC' ? op.shortTc : op.shortEn}
-                    </button>
-                );
-            })}
+            {([
+                { id: 'ALL', en: 'All', tc: '全部', active: effectiveMode === 'ALL' },
+                { id: 'MTR', en: 'MTR', tc: '港鐵', active: effectiveMode === 'MTR' },
+                { id: 'LRT', en: 'Light Rail', tc: '輕鐵', active: effectiveMode === 'LRT' },
+                { id: 'BUS_ALL', en: 'Bus', tc: '巴士', active: isBusFamilyMode },
+                { id: 'GMB', en: 'Minibus', tc: '小巴', active: effectiveMode === 'GMB' },
+            ] as const).map((pill) => (
+                <button
+                    key={pill.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={pill.active}
+                    className={`filter-pill ${pill.active ? 'active' : ''}`}
+                    style={{ padding: '0.48rem 0.82rem', fontSize: '0.82rem' }}
+                    onClick={() => setModeFilter(pill.id)}
+                >
+                    {language === 'TC' ? pill.tc : pill.en}
+                </button>
+            ))}
         </div>
     ) : null;
+
+    if (effectiveMode === 'BUS_ALL') {
+        return (
+            <div key="BUS_ALL" className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {modeFilterBar}
+                <UnifiedBusBrowser searchQuery={searchQuery} onClearSearch={() => setSearchQuery('')} />
+            </div>
+        );
+    }
 
     if (effectiveMode === 'KMB') {
         return (
@@ -819,32 +826,34 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                 {modeFilterBar}
                 {!hasQuery ? (
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
-                        {OPERATOR_ORDER.map((mode) => {
-                            const op = OPERATORS[mode];
-                            return (
-                                <button
-                                    key={mode}
-                                    type="button"
-                                    className="glass-card station-row"
-                                    onClick={() => setModeFilter(mode)}
-                                    style={{
-                                        padding: '1rem',
-                                        textAlign: 'left',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '0.35rem',
-                                        borderLeft: `3px solid ${op.color}`,
-                                    }}
-                                >
-                                    <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-color)' }}>
-                                        {language === 'TC' ? op.labelTc : op.labelEn}
-                                    </span>
-                                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                        {language === 'TC' ? '瀏覽所有路線' : 'Browse routes'}
-                                    </span>
-                                </button>
-                            );
-                        })}
+                        {([
+                            { id: 'MTR', labelEn: 'MTR', labelTc: '港鐵', subEn: 'Heavy Rail & Status', subTc: '重鐵路線及狀態', color: 'var(--mtr-color)' },
+                            { id: 'LRT', labelEn: 'Light Rail', labelTc: '輕鐵', subEn: 'Northwest NT', subTc: '新界西北輕鐵', color: 'var(--lrt-color)' },
+                            { id: 'BUS_ALL', labelEn: 'Bus', labelTc: '巴士', subEn: 'KMB · Citybus · NLB · MTR', subTc: '九巴 · 城巴 · 嶼巴 · 港鐵', color: 'var(--kmb-color)' },
+                            { id: 'GMB', labelEn: 'Minibus', labelTc: '專線小巴', subEn: 'HKI · Kowloon · NT', subTc: '港島 · 九龍 · 新界', color: 'var(--gmb-color)' },
+                        ] as const).map((card) => (
+                            <button
+                                key={card.id}
+                                type="button"
+                                className="glass-card station-row"
+                                onClick={() => setModeFilter(card.id)}
+                                style={{
+                                    padding: '1rem',
+                                    textAlign: 'left',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '0.35rem',
+                                    borderLeft: `3px solid ${card.color}`,
+                                }}
+                            >
+                                <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-color)' }}>
+                                    {language === 'TC' ? card.labelTc : card.labelEn}
+                                </span>
+                                <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                                    {language === 'TC' ? card.subTc : card.subEn}
+                                </span>
+                            </button>
+                        ))}
                     </div>
                 ) : (
                     <>
@@ -874,10 +883,8 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 })}
                             </div>
                         )}
-                        <KmbBrowser searchQuery={searchQuery} compactLimit={10} />
-                        <CtbBrowser searchQuery={searchQuery} compactLimit={10} />
+                        <UnifiedBusBrowser searchQuery={searchQuery} compactLimit={10} />
                         <GmbBrowser searchQuery={searchQuery} compactLimit={10} />
-                        <NlbBrowser searchQuery={searchQuery} compactLimit={10} />
                     </>
                 )}
             </div>

@@ -5,7 +5,7 @@ import type { NearbyStationGroups } from '../utils/geolocation';
 
 export type TabId = 'TRANSIT' | 'NEARBY' | 'FAV' | 'SETTINGS';
 
-export type ModeFilter = 'ALL' | TransportMode;
+export type ModeFilter = 'ALL' | 'BUS_ALL' | TransportMode;
 
 export type FontSize = 'small' | 'default' | 'large';
 
@@ -23,6 +23,7 @@ export interface ActiveBusRoute {
     gmbRouteSeq?: number;
     nlbRouteId?: string;
     isJointKmbCtb?: boolean;
+    initialStopId?: string;
 }
 
 /** Bump whenever persisted state needs a migration. */
