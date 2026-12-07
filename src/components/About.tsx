@@ -171,7 +171,9 @@ export default function About() {
                 {[
                     { href: 'https://www.mtr.com.hk/en/customer/main/index.html', labelEn: 'MTR Service Status', labelTc: '港鐵服務狀況' },
                     { href: 'https://www.mtr.com.hk/en/network/station-map.html', labelEn: 'MTR Route Map', labelTc: '港鐵路綫圖' },
-                    { href: 'https://www.mtr.com.hk/en/fares/index.html', labelEn: 'MTR Fare Information', labelTc: '港鐵票價資料' },
+                    { href: 'https://search.kmb.hk/', labelEn: 'KMB / LWB Route Search', labelTc: '九巴 / 龍運路線搜尋' },
+                    { href: 'https://www.citybus.com.hk/', labelEn: 'Citybus Official Site', labelTc: '城巴官方網站' },
+                    { href: 'https://www.hkemobility.gov.hk/', labelEn: 'Transport Dept — HKeMobility', labelTc: '運輸署 — 香港出行易' },
                 ].map(link => (
                     <a
                         key={link.href}

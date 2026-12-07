@@ -4,10 +4,10 @@
 
 **Hong Kong Real-Time Transit · 香港實時交通到站時間**
 
-A lightweight Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail**, **MTR Bus**, **KMB / LWB**, **Citybus**, **Green Minibus**, and **New Lantao Bus** arrival times in Hong Kong.  
-一款輕量級漸進式網頁應用程式（PWA），提供香港**港鐵**、**輕鐵**、**港鐵巴士**、**九巴 / 龍運**、**城巴**、**專線小巴**及**新大嶼山巴士**的實時到站時間資訊。
+A fast, privacy-first Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail**, **MTR Bus**, **KMB / LWB**, **Citybus**, **Green Minibus**, and **New Lantao Bus** arrival times in Hong Kong.  
+一款快速、私隱優先的漸進式網頁應用程式（PWA），提供香港**港鐵**、**輕鐵**、**港鐵巴士**、**九巴 / 龍運**、**城巴**、**專線小巴**及**新大嶼山巴士**的實時到站時間資訊。
 
-**[▶ Live Demo / 線上體驗](https://scmlewis.github.io/hk.eta/)**
+**[▶ Live App / 線上體驗](https://scmlewis.github.io/hk.eta/)** · **[GitHub Repository](https://github.com/scmlewis/hk.eta)**
 
 [English](#english) · [繁體中文](#繁體中文)
 
@@ -19,19 +19,19 @@ A lightweight Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail
 
 ### Why HK.ETA?
 
-Commuters shouldn't have to juggle multiple ad-heavy apps just to check when the next train, bus, or minibus leaves. **HK.ETA** brings live MTR, Light Rail, KMB/LWB, Citybus, MTR Bus, Green Minibus, and New Lantao Bus ETAs together in one fast, privacy-first PWA.
+Commuters shouldn't have to juggle multiple ad-heavy apps just to check when the next train, bus, or minibus leaves. **HK.ETA** brings all 7 major Hong Kong public transit networks together in one zero-backend, distraction-free PWA.
 
 ### Key Features
 
 - **7 Hong Kong Transit Networks** — Live arrival times (HKT) for **MTR**, **Light Rail**, **MTR Bus**, **KMB / LWB**, **Citybus**, **Green Minibus (HKI / KLN / NT)**, and **New Lantao Bus (NLB)**
-- **Unified Cross-Mode Search & Joint Route Badges** — Search across all operators at once, with joint KMB · Citybus route indicators
-- **Interchange Line Switching** — Switch between lines directly inside MTR interchange station views
-- **MTR Line Status Overview** — Live line-wide service status indicators (normal, delayed, or special arrangements)
-- **Favorites** — Star frequently used stations and bus/minibus stops for one-tap access (persisted locally)
-- **Nearby Stops (Privacy-First)** — Dedicated Nearby tab finds the closest MTR, Light Rail, MTR Bus, and KMB stops within 3 km locally on your device; location data is never uploaded
-- **Bilingual (EN / 繁體中文)** — Instant language switching across the entire interface
-- **Adjustable Font Size** — Small, Medium, and Large text options for comfortable reading
-- **Installable PWA & Auto-Refresh** — Background refresh every 30 seconds via React Query, lazy-loaded transit catalogs, and Workbox service worker caching
+- **Unified Bus Experience** — Browse and search all bus operators under one **Bus** tab (with operator badges & optional sub-filters), plus a collapsible **HK Route Keypad** (`0–9` + route suffix letters)
+- **Bus Route View with Inline Stop ETAs** — Linear transit spine with multi-stop inline arrival expansion (compare adjacent stops without leaving the route), **1-tap Reverse Direction (`⇄`)**, and **Nearest Stop (`📍`)** GPS snap
+- **Merged Joint-Route ETAs** — Jointly operated **KMB · Citybus** cross-harbour routes (e.g. `101`, `102`, `118`, `601`, `905`) merge both operators into a single chronological arrival queue
+- **Route-First Nearby (Privacy-First)** — Dedicated **Nearby** tab shows nearby MTR/Light Rail stations and deduplicated nearby bus routes with **live inline countdowns**; all GPS calculations run locally on your device and location data is never uploaded
+- **0-Tap Live Favorites** — Star frequently used stations and stops to see live arrival countdowns directly on your **Favorites** dashboard
+- **MTR Line Status & Interchange Switching** — Live line-wide service status indicators and one-tap line switching at interchange stations
+- **Bilingual (EN / 繁體中文) & Adjustable Font Size** — Instant language toggle and Small / Medium / Large text options
+- **Installable PWA & Weekly Catalog Sync** — Auto-refreshes every 30 seconds via React Query, lazy-loads transit catalogs via Workbox, and updates static route data weekly via GitHub Actions
 
 ### Tech Stack
 
@@ -64,10 +64,11 @@ npm run dev
 | `npm run test:run` | Run the full test suite once |
 | `npm run check:mtr-api` | Run live MTR API smoke check |
 | `npm run sync:all` | Sync static route/stop catalogs (KMB, Citybus, GMB, NLB) into `public/data/` |
+| `npm run gen:brand` | Regenerate PWA icons (`192`, `512`) and `og-image.png` |
 
 ### Data Sources
 
-Real-time ETA feeds are fetched directly from the Hong Kong Government Open Data APIs (`data.gov.hk`):
+Real-time ETA feeds are fetched directly from Hong Kong Government Open Data APIs (`data.gov.hk`):
 
 - **MTR**: `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php`
 - **Light Rail**: `https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule`
@@ -79,7 +80,7 @@ Real-time ETA feeds are fetched directly from the Hong Kong Government Open Data
 
 ### Deployment
 
-Deployed to GitHub Pages via GitHub Actions ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Every push to `main` automatically runs lint, tests, build, and deployment. See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
+Deployed to GitHub Pages via GitHub Actions ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Every push to `main` automatically runs lint, tests, build, and deployment, while [`.github/workflows/sync-transit-data.yml`](.github/workflows/sync-transit-data.yml) refreshes static transit catalogs weekly. See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
 
 ### Contributing & License
 
@@ -91,19 +92,19 @@ Issues and pull requests are welcome! Released under the **MIT License**.
 
 ### 簡介
 
-日常通勤無需在多個應用程式之間來回切換。**HK.ETA** 將**港鐵**、**輕鐵**、**巴士（九巴 / 龍運 / 城巴 / 嶼巴 / 港鐵巴士）**及**專線小巴**的實時到站時間整合於一個快速、專為手機體驗設計的介面之中。
+日常通勤無需在多個充斥廣告的應用程式之間來回切換。**HK.ETA** 將香港 **7 大公共交通網絡**——**港鐵**、**輕鐵**、**港鐵巴士**、**九巴 / 龍運**、**城巴**、**專線小巴**及**新大嶼山巴士**——的實時到站時間整合於一個零後端、私隱優先的輕量級 PWA 之中。
 
 ### 主要功能
 
-- **港鐵、輕鐵及港鐵巴士實時到站時間** — 顯示香港時間（HKT）預計到站時間、月台編號、輕鐵卡數及終點站資訊
-- **轉車站快速切換路綫** — 於港鐵轉車站頁面內直接切換不同路綫的班次
-- **港鐵路綫服務狀態** — 一覽各條港鐵路綫的實時服務狀態（正常、延誤或特別安排）
-- **快速搜尋與目的地篩選** — 支援中英文站名、車站代碼及路綫編號搜尋，並可按終點站篩選班次
-- **常用車站收藏** — 一鍵收藏常用車站，方便快速查閱（儲存於本機瀏覽器）
-- **附近車站（私隱優先）** — 透過瀏覽器定位尋找 3 公里內最近的港鐵、輕鐵及巴士站；所有計算均於裝置本地完成，定位資料絕不會上傳至伺服器
-- **中英雙語切換（繁體中文 / EN）** — 全介面即時切換語言
-- **字體大小調整** — 提供細、中、大三種字體大小選項
-- **支援 PWA 安裝與自動更新** — 透過 React Query 每 30 秒於背景自動刷新班次，並支援安裝至主畫面
+- **覆蓋全港 7 大交通網絡** — 實時顯示**港鐵**、**輕鐵**、**港鐵巴士**、**九巴 / 龍運**、**城巴**、**專線小巴（港島 / 九龍 / 新界）**及**新大嶼山巴士**的預計到站時間（HKT）
+- **統一巴士搜尋及路線數字鍵盤** — 於單一「巴士」分頁搜尋全港巴士路線（附營辦商標示及篩選），並內建香港巴士路線專用數字及英文字母鍵盤
+- **巴士路線視圖與即時展開車站班次** — 線性車站列表支援同時展開多個相鄰車站比較到站時間、一鍵**切換往返方向（⇄）**及 **GPS 跳至最近車站（📍）**
+- **九巴 · 城巴聯營路線合併班次** — 聯營過海路線（如 `101`、`102`、`118`、`601`、`905`）自動合併兩間巴士公司的班次並按到達時間排序顯示
+- **附近路線即時預報（私隱優先）** — 專屬「附近」分頁顯示附近港鐵/輕鐵站及已去重的附近巴士路線與**即時倒數時間**；所有定位計算均於裝置本地完成，絕不上傳伺服器
+- **收藏即時倒數儀表板** — 收藏常用車站及巴士站後，打開「收藏」分頁即可一眼查看所有下班車倒數時間
+- **港鐵服務狀態與轉車站切換** — 一覽各條港鐵路線的實時服務狀態，並於轉車站頁內快速切換不同路線
+- **中英雙語切換（繁體中文 / EN）及字體大小調整** — 全介面即時切換語言，支援細、中、大三種字體大小
+- **PWA 安裝與每週自動同步路線資料** — 每 30 秒於背景自動刷新班次，並透過 GitHub Actions 每週自動更新靜態路線目錄
 
 ### 技術架構
 
@@ -135,6 +136,8 @@ npm run dev
 | `npm run test` | 以監聽模式執行 Vitest 單元測試 |
 | `npm run test:run` | 單次執行完整測試套件 |
 | `npm run check:mtr-api` | 執行港鐵即時 API 連線檢查 |
+| `npm run sync:all` | 同步九巴、城巴、小巴及嶼巴靜態路線目錄至 `public/data/` |
+| `npm run gen:brand` | 重新生成 PWA 圖示（`192`、`512`）及 `og-image.png` |
 
 ### 資料來源
 
@@ -150,7 +153,7 @@ npm run dev
 
 ### 部署方式
 
-本專案透過 GitHub Actions（[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)）自動部署至 GitHub Pages。每次推送至 `main` 分支時，系統會自動執行程式碼檢查、單元測試、建置與發佈。詳情請參閱 [DEPLOYMENT.md](DEPLOYMENT.md)。
+本專案透過 GitHub Actions（[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)）自動部署至 GitHub Pages，並透過 [`.github/workflows/sync-transit-data.yml`](.github/workflows/sync-transit-data.yml) 每週自動更新交通路線目錄。詳情請參閱 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ### 參與貢獻與授權
 

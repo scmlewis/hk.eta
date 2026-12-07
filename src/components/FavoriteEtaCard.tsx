@@ -9,6 +9,7 @@ import { fetchKmbEta, fetchKmbStopEta } from '../services/kmbApi';
 import { fetchCtbEta } from '../services/ctbApi';
 import { fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbEta } from '../services/nlbApi';
+import { formatEnglishTransitName } from '../utils/text';
 import type { ETA, Station } from '../types/eta';
 
 interface FavoriteEtaCardProps {
@@ -104,8 +105,8 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
         retry: 1,
     });
 
-    const nameStr = isTC ? (station.nameTc || station.name) : station.name;
-    const destStr = isTC ? station.destTc : station.destEn;
+    const nameStr = isTC ? (station.nameTc || station.name) : formatEnglishTransitName(station.name);
+    const destStr = isTC ? station.destTc : (station.destEn ? formatEnglishTransitName(station.destEn) : undefined);
 
     return (
         <div

@@ -139,7 +139,7 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 }
 
 export default function StationList({ currentTab }: { currentTab: string }) {
-    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, toggleFavorite } = useAppStore();
+    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, toggleFavorite } = useAppStore();
     const effectiveMode: 'ALL' | 'BUS_ALL' | TransportMode =
         currentTab === 'TRANSIT'
             ? activeModeFilter
@@ -734,7 +734,26 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                             station={station}
                                             onSelect={(s) => {
                                                 setReturnAnchorGroupKey(null);
-                                                setSelectedStation(s);
+                                                if (
+                                                    (s.mode === 'KMB' || s.mode === 'CTB' || s.mode === 'NLB' || s.mode === 'GMB' || s.mode === 'BUS') &&
+                                                    s.line
+                                                ) {
+                                                    setSelectedBusRoute({
+                                                        mode: s.mode,
+                                                        route: s.line,
+                                                        bound: s.bound,
+                                                        serviceType: s.serviceType,
+                                                        gmbRegion: s.gmbRegion,
+                                                        gmbRouteId: s.gmbRouteId,
+                                                        gmbRouteSeq: s.gmbRouteSeq,
+                                                        nlbRouteId: s.nlbRouteId,
+                                                        destEn: s.destEn,
+                                                        destTc: s.destTc,
+                                                        initialStopId: s.id,
+                                                    });
+                                                } else {
+                                                    setSelectedStation(s);
+                                                }
                                             }}
                                             onToggleFavorite={toggleFavorite}
                                         />

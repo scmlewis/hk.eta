@@ -325,6 +325,16 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         staleTime: Infinity,
     });
 
+    // Auto-scroll to initialStopId once the stop list has loaded (e.g. from Nearby or Favorites)
+    useEffect(() => {
+        if (!route.initialStopId || !stops || stops.length === 0) return;
+        const targetId = route.initialStopId;
+        const timer = window.setTimeout(() => {
+            stopRefs.current[targetId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+        return () => window.clearTimeout(timer);
+    }, [route.initialStopId, stops]);
+
     // When viewing a joint route from CTB primary, also load KMB stop list so we can match coordinates
     const { data: kmbJointStops } = useQuery<NormalizedBusStop[]>({
         queryKey: ['kmb-joint-stops', route.route, route.bound ?? 'O'],
