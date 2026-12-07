@@ -11,6 +11,10 @@ export const API_ENDPOINTS = {
     MTR: 'https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php',
     LRT: 'https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule',
     BUS: 'https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule',
+    KMB: 'https://data.etabus.gov.hk/v1/transport/kmb',
+    CTB: 'https://rt.data.gov.hk/v2/transport/citybus',
+    GMB: 'https://data.etagmb.gov.hk',
+    NLB: 'https://rt.data.gov.hk/v2/transport/nlb',
 } as const;
 
 // ── React Query polling configuration ────────────────────────────────────────
@@ -29,10 +33,16 @@ export const TRANSPORT_MODES = {
     MTR: 'MTR',
     LRT: 'LRT',
     BUS: 'BUS',
+    KMB: 'KMB',
+    CTB: 'CTB',
+    GMB: 'GMB',
+    NLB: 'NLB',
 } as const;
 
-/** All navigable tab IDs, including the non-transport Settings screen. */
+/** All navigable bottom-bar tab IDs. */
 export const TAB_IDS = {
-    ...TRANSPORT_MODES,
+    TRANSIT: 'TRANSIT',
+    NEARBY: 'NEARBY',
+    FAV: 'FAV',
     SETTINGS: 'SETTINGS',
 } as const;

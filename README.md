@@ -4,8 +4,8 @@
 
 **Hong Kong Transit Arrival Times · 香港實時交通到站時間**
 
-A lightweight Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail**, and **MTR Bus** arrival times in Hong Kong.  
-一款輕量級漸進式網頁應用程式（PWA），提供香港**港鐵**、**輕鐵**及**港鐵巴士**的實時到站時間資訊。
+A lightweight Progressive Web App (PWA) for near-real-time **MTR**, **Light Rail**, **MTR Bus**, **KMB / LWB**, **Citybus**, **Green Minibus**, and **New Lantao Bus** arrival times in Hong Kong.  
+一款輕量級漸進式網頁應用程式（PWA），提供香港**港鐵**、**輕鐵**、**港鐵巴士**、**九巴 / 龍運**、**城巴**、**專線小巴**及**新大嶼山巴士**的實時到站時間資訊。
 
 **[▶ Live Demo / 線上體驗](https://scmlewis.github.io/train.eta/)**
 
@@ -23,15 +23,15 @@ Commuters shouldn't have to juggle multiple apps just to check when the next tra
 
 ### Key Features
 
-- **MTR, Light Rail & MTR Bus ETAs** — Live arrival times (HKT) with platform, car-length, and destination details
+- **7 Hong Kong Transit Networks** — Live arrival times (HKT) for **MTR**, **Light Rail**, **MTR Bus**, **KMB / LWB**, **Citybus**, **Green Minibus (HKI / KLN / NT)**, and **New Lantao Bus (NLB)**
+- **Unified Cross-Mode Search & Joint Route Badges** — Search across all operators at once, with joint KMB · Citybus route indicators
 - **Interchange Line Switching** — Switch between lines directly inside MTR interchange station views
 - **MTR Line Status Overview** — Live line-wide service status indicators (normal, delayed, or special arrangements)
-- **Smart Search & Destination Filters** — Search by station name (EN/TC), station code, or route number, and filter departures by destination
-- **Favorites** — Star frequently used stations for one-tap access (persisted locally)
-- **Nearby Stations (Privacy-First)** — Finds the closest MTR, Light Rail, and Bus stops within 3 km using browser geolocation; all calculations run locally on your device and location data is never uploaded
+- **Favorites** — Star frequently used stations and bus/minibus stops for one-tap access (persisted locally)
+- **Nearby Stops (Privacy-First)** — Dedicated Nearby tab finds the closest MTR, Light Rail, MTR Bus, and KMB stops within 3 km locally on your device; location data is never uploaded
 - **Bilingual (EN / 繁體中文)** — Instant language switching across the entire interface
 - **Adjustable Font Size** — Small, Medium, and Large text options for comfortable reading
-- **Installable PWA & Auto-Refresh** — Background refresh every 30 seconds via React Query, with Workbox service worker support
+- **Installable PWA & Auto-Refresh** — Background refresh every 30 seconds via React Query, lazy-loaded transit catalogs, and Workbox service worker caching
 
 ### Tech Stack
 
@@ -63,6 +63,7 @@ npm run dev
 | `npm run test` | Run Vitest in watch mode |
 | `npm run test:run` | Run the full test suite once |
 | `npm run check:mtr-api` | Run live MTR API smoke check |
+| `npm run sync:all` | Sync static route/stop catalogs (KMB, Citybus, GMB, NLB) into `public/data/` |
 
 ### Data Sources
 
@@ -71,6 +72,10 @@ Real-time ETA feeds are fetched directly from the Hong Kong Government Open Data
 - **MTR**: `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php`
 - **Light Rail**: `https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule`
 - **MTR Bus**: `https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule`
+- **KMB / LWB**: `https://data.etabus.gov.hk/v1/transport/kmb/`
+- **Citybus**: `https://rt.data.gov.hk/v2/transport/citybus/`
+- **Green Minibus (GMB)**: `https://data.etagmb.gov.hk/`
+- **New Lantao Bus (NLB)**: `https://rt.data.gov.hk/v2/transport/nlb/`
 
 ### Deployment
 
@@ -138,6 +143,10 @@ npm run dev
 - **港鐵**：`https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php`
 - **輕鐵**：`https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule`
 - **港鐵巴士**：`https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule`
+- **九巴 / 龍運**：`https://data.etabus.gov.hk/v1/transport/kmb/`
+- **城巴**：`https://rt.data.gov.hk/v2/transport/citybus/`
+- **專線小巴**：`https://data.etagmb.gov.hk/`
+- **新大嶼山巴士**：`https://rt.data.gov.hk/v2/transport/nlb/`
 
 ### 部署方式
 

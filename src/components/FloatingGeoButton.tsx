@@ -1,6 +1,7 @@
 import { LocateFixed, Loader2 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
+import { loadKmbStops } from '../services/kmbCatalog';
 
 export default function FloatingGeoButton() {
     const {
@@ -17,8 +18,8 @@ export default function FloatingGeoButton() {
 
     const isTC = language === 'TC';
 
-    // Only show on transport tabs when no station is selected
-    if (selectedStation || !['MTR', 'LRT', 'BUS'].includes(currentTab)) {
+    // Show on the Routes (TRANSIT) tab when no station is selected
+    if (selectedStation || currentTab !== 'TRANSIT') {
         return null;
     }
 
@@ -26,8 +27,11 @@ export default function FloatingGeoButton() {
         if (isLocating) return;
         setIsLocating(true);
         try {
-            const coords = await getCurrentPosition();
-            const results = findNearestStations(coords.latitude, coords.longitude);
+            const [coords, kmbStops] = await Promise.all([
+                getCurrentPosition(),
+                loadKmbStops().catch(() => null),
+            ]);
+            const results = findNearestStations(coords.latitude, coords.longitude, 3, kmbStops);
             setNearbyStations(results);
             setIsBottomSheetOpen(true);
         } catch (err) {

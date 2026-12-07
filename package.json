@@ -10,6 +10,11 @@
     "test": "vitest",
     "test:run": "vitest run",
     "check:mtr-api": "vitest run --mode live src/__tests__/mtrLiveApi.test.ts",
+    "sync:kmb": "node scripts/sync-kmb-data.mjs",
+    "sync:ctb": "node scripts/sync-ctb-data.mjs",
+    "sync:gmb": "node scripts/sync-gmb-data.mjs",
+    "sync:nlb": "node scripts/sync-nlb-data.mjs",
+    "sync:all": "node scripts/sync-kmb-data.mjs && node scripts/sync-ctb-data.mjs && node scripts/sync-gmb-data.mjs && node scripts/sync-nlb-data.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

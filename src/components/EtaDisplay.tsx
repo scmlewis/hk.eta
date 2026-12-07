@@ -1,9 +1,13 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMTR, fetchLRT, fetchBus, extractBusRoute } from '../services/api';
+import { fetchKmbEta, fetchKmbStopEta, type KmbEtaResult } from '../services/kmbApi';
+import { fetchCtbEta, type CtbEtaResult } from '../services/ctbApi';
+import { fetchGmbEta, type GmbEtaResult } from '../services/gmbApi';
+import { fetchNlbEta, type NlbEtaResult } from '../services/nlbApi';
 import { useAppStore } from '../store/useAppStore';
 import EtaTable from './EtaTable';
-import type { ETA } from '../types/eta';
+import type { ETA, TransportMode } from '../types/eta';
 import type { InterchangeLine } from '../utils/interchange';
 import { getStationName, getLineColor } from '../constants/mtrData';
 import { BUS_STOP_NAMES } from '../constants/busStopNames';
@@ -16,12 +20,20 @@ import EtaSkeleton from './Skeleton';
 type MTRResponse = { up: ETA[], down: ETA[], offline?: boolean, delayed?: boolean, message?: string, serviceStatus?: { isDelayed: boolean; isSpecial: boolean; message?: string; alertUrl?: string } };
 type LRTResponse = { platform: string, etas: ETA[] }[];
 type BusResponse = (ETA & { stopId: string })[];
-type ETAData = MTRResponse | LRTResponse | BusResponse;
+type ETAData = MTRResponse | LRTResponse | BusResponse | KmbEtaResult | CtbEtaResult | GmbEtaResult | NlbEtaResult;
 
 // Type guards for data structures
 const isMTRData = (data: unknown): data is MTRResponse => {
     const d = data as Record<string, unknown>;
-    return d && 'up' in d && 'down' in d;
+    return Boolean(d) && 'up' in d && 'down' in d;
+};
+const isKmbData = (data: unknown): data is KmbEtaResult => {
+    const d = data as Record<string, unknown>;
+    return Boolean(d) && !Array.isArray(d) && Array.isArray(d.etas) && !('enabled' in d);
+};
+const isGmbData = (data: unknown): data is GmbEtaResult => {
+    const d = data as Record<string, unknown>;
+    return Boolean(d) && !Array.isArray(d) && Array.isArray(d.etas) && 'enabled' in d;
 };
 const isLRTData = (data: unknown): data is LRTResponse => 
     Array.isArray(data) && (
@@ -55,9 +67,16 @@ function NoMatchCard({ lang }: { lang: 'en' | 'tc' }) {
 }
 
 export default function EtaDisplay({ stationId, stationName, line, mode, interchangeLines, onUpdateTime, onRegisterRefetch }: { stationId: string, stationName?: string, line?: string, mode?: string, interchangeLines?: InterchangeLine[], onUpdateTime?: (t: string | null) => void, onRegisterRefetch?: (fn: () => void) => () => void }) {
-    const { currentTab, language, selectedStation } = useAppStore();
-    // When a nearby station is clicked from a different tab, use its own mode rather than currentTab
-    const effectiveTab = (mode as typeof currentTab) ?? currentTab;
+    const { currentTab, activeModeFilter, language, selectedStation } = useAppStore();
+    // Resolve the transport mode from explicit prop, selected station, legacy tab mock, or active mode filter
+    const legacyTabMode = (['MTR', 'LRT', 'BUS', 'KMB', 'CTB', 'GMB', 'NLB'] as const).includes(currentTab as TransportMode)
+        ? (currentTab as TransportMode)
+        : undefined;
+    const effectiveTab: TransportMode =
+        (mode as TransportMode | undefined) ??
+        selectedStation?.mode ??
+        legacyTabMode ??
+        (activeModeFilter && activeModeFilter !== 'ALL' ? activeModeFilter : 'MTR');
     const [selectedFilterIndex, setSelectedFilterIndex] = useState<number | null>(null);
     const [activeLine, setActiveLine] = useState<string | null>(line || null);
     const lang = language.toLowerCase() as 'en' | 'tc';
@@ -81,11 +100,17 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
     // MTR translation is done client-side, so language does not affect the raw API response.
     // Exclude it from the key to avoid re-fetching (and losing filter state) on every language toggle.
     const effectiveLine = activeLine || line;
+    const busBound = (selectedStation?.mode === 'KMB' || selectedStation?.mode === 'CTB') ? selectedStation.bound : undefined;
+    const kmbServiceType = selectedStation?.mode === 'KMB' ? (selectedStation.serviceType ?? '1') : undefined;
+    const gmbRouteId = selectedStation?.mode === 'GMB' ? selectedStation.gmbRouteId : undefined;
+    const gmbRouteSeq = selectedStation?.mode === 'GMB' ? selectedStation.gmbRouteSeq : undefined;
+    const gmbStopSeq = selectedStation?.mode === 'GMB' ? selectedStation.gmbStopSeq : undefined;
+    const nlbRouteId = selectedStation?.mode === 'NLB' ? selectedStation.nlbRouteId : undefined;
     const queryKey = useMemo(() =>
         effectiveTab === 'MTR'
             ? ['eta', 'MTR', stationId, effectiveLine].filter(Boolean) as string[]
-            : ['eta', effectiveTab, stationId, effectiveLine, language].filter(Boolean) as string[],
-    [effectiveTab, stationId, effectiveLine, language]);
+            : ['eta', effectiveTab, stationId, effectiveLine, busBound, kmbServiceType, gmbRouteId, gmbRouteSeq, gmbStopSeq, nlbRouteId, language].filter((v) => v !== undefined && v !== null && v !== '') as (string | number)[],
+    [effectiveTab, stationId, effectiveLine, busBound, kmbServiceType, gmbRouteId, gmbRouteSeq, gmbStopSeq, nlbRouteId, language]);
 
     const { data, isLoading, isError, error, refetch, dataUpdatedAt } = useQuery<ETAData, Error>({
         queryKey,
@@ -96,6 +121,29 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
                 // Extract route name from bus stop ID (e.g. 'K65-D010' → 'K65')
                 const busRoute = stationId ? extractBusRoute(stationId, line) : '';
                 return fetchBus(busRoute, language);
+            }
+            if (effectiveTab === 'KMB') {
+                if (effectiveLine) {
+                    return fetchKmbEta(stationId, effectiveLine, kmbServiceType ?? '1', busBound, language);
+                }
+                return fetchKmbStopEta(stationId, language);
+            }
+            if (effectiveTab === 'CTB' && effectiveLine) {
+                return fetchCtbEta(stationId, effectiveLine, busBound, language);
+            }
+            if (effectiveTab === 'GMB' && gmbRouteId && gmbRouteSeq && gmbStopSeq) {
+                const dest = language === 'TC' ? selectedStation?.destTc : selectedStation?.destEn;
+                return fetchGmbEta(gmbRouteId, gmbRouteSeq, gmbStopSeq, language, {
+                    destination: dest,
+                    routeCode: effectiveLine,
+                });
+            }
+            if (effectiveTab === 'NLB' && nlbRouteId) {
+                const dest = language === 'TC' ? selectedStation?.destTc : selectedStation?.destEn;
+                return fetchNlbEta(nlbRouteId, stationId, language, {
+                    destination: dest,
+                    routeNo: effectiveLine,
+                });
             }
             throw new Error('Invalid query params');
         },
@@ -173,6 +221,8 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
         } else if (effectiveTab === 'BUS' && isBusData(data)) {
             const stopEtas = data.filter(e => normalizeStopId(e.stopId) === normalizeStopId(stationId));
             allDests = [...new Set(stopEtas.map(e => e.destination).filter(Boolean))];
+        } else if ((effectiveTab === 'KMB' || effectiveTab === 'CTB') && isKmbData(data)) {
+            allDests = [...new Set(data.etas.map(e => e.destination).filter(Boolean))];
         }
 
         return allDests.sort();
@@ -337,6 +387,96 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
                 ? `${lang === 'tc' ? '往 ' : 'To '}${effectiveDestination}`
                 : (resolvedStationName || stationId);
             return <EtaTable title={tableTitle} etas={filteredBusEtas} trackColor="var(--bus-color)" />;
+        }
+
+        if (effectiveTab === 'KMB' && isKmbData(data)) {
+            if (data.etas.length === 0) {
+                return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
+            }
+            const selectedDest = selectedFilterIndex !== null ? destinations[selectedFilterIndex] : null;
+            const filtered = selectedDest
+                ? data.etas.filter(e => e.destination === selectedDest)
+                : data.etas;
+            if (filtered.length === 0) return <NoMatchCard lang={lang} />;
+
+            const isStopWide = !effectiveLine;
+            const destLabel = lang === 'tc'
+                ? (selectedStation?.destTc || data.destTc || filtered[0]?.destination)
+                : (selectedStation?.destEn || data.destEn || filtered[0]?.destination);
+            const tableTitle = isStopWide
+                ? (lang === 'tc' ? '此站所有九巴 / 龍運路線' : 'All KMB / LWB Routes at Stop')
+                : `${effectiveLine}${destLabel ? ` · ${lang === 'tc' ? '往 ' : 'To '}${destLabel}` : ''}`;
+
+            return (
+                <EtaTable
+                    title={tableTitle}
+                    etas={isStopWide ? filtered : filtered.slice(0, 5)}
+                    trackColor="var(--kmb-color)"
+                />
+            );
+        }
+
+        if (effectiveTab === 'CTB' && isKmbData(data)) {
+            if (data.etas.length === 0) {
+                return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
+            }
+            const selectedDest = selectedFilterIndex !== null ? destinations[selectedFilterIndex] : null;
+            const filtered = selectedDest
+                ? data.etas.filter(e => e.destination === selectedDest)
+                : data.etas;
+            if (filtered.length === 0) return <NoMatchCard lang={lang} />;
+
+            const destLabel = lang === 'tc'
+                ? (selectedStation?.destTc || data.destTc || filtered[0]?.destination)
+                : (selectedStation?.destEn || data.destEn || filtered[0]?.destination);
+            const tableTitle = `${effectiveLine ?? ''}${destLabel ? ` · ${lang === 'tc' ? '往 ' : 'To '}${destLabel}` : ''}`;
+
+            return (
+                <EtaTable
+                    title={tableTitle}
+                    etas={filtered.slice(0, 5)}
+                    trackColor="var(--ctb-color)"
+                />
+            );
+        }
+
+        if (effectiveTab === 'GMB' && isGmbData(data)) {
+            if (!data.enabled && data.message) {
+                return (
+                    <div className="glass-card animate-fade-in" style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: '0.9rem' }}>{data.message}</div>
+                    </div>
+                );
+            }
+            if (data.etas.length === 0) {
+                return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
+            }
+            const destLabel = lang === 'tc' ? selectedStation?.destTc : selectedStation?.destEn;
+            const tableTitle = `${effectiveLine ?? ''}${destLabel ? ` · ${lang === 'tc' ? '往 ' : 'To '}${destLabel}` : ''}`;
+
+            return (
+                <EtaTable
+                    title={tableTitle}
+                    etas={data.etas.slice(0, 5)}
+                    trackColor="var(--gmb-color)"
+                />
+            );
+        }
+
+        if (effectiveTab === 'NLB' && isKmbData(data)) {
+            if (data.etas.length === 0) {
+                return <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem', textAlign: 'center' }}>{t.noTrains}</div>;
+            }
+            const destLabel = lang === 'tc' ? selectedStation?.destTc : selectedStation?.destEn;
+            const tableTitle = `${effectiveLine ?? ''}${destLabel ? ` · ${lang === 'tc' ? '往 ' : 'To '}${destLabel}` : ''}`;
+
+            return (
+                <EtaTable
+                    title={tableTitle}
+                    etas={data.etas.slice(0, 5)}
+                    trackColor="var(--nlb-color)"
+                />
+            );
         }
 
         return <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '1rem' }}>{lang === 'tc' ? '解析數據中...' : 'Parsing data...'}</div>;

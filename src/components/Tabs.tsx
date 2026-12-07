@@ -1,8 +1,7 @@
-import { Train, Bus, Star } from 'lucide-react';
+import { Compass, MapPin, Star } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { TabId } from '../store/useAppStore';
 import type { IconComp } from '../types/ui';
-import MtrIcon from './icons/MtrIcon';
 import AboutIcon from './icons/AboutIcon';
 
 export default function Tabs() {
@@ -10,15 +9,14 @@ export default function Tabs() {
     const isTC = language === 'TC';
 
     const tabs: { id: TabId; label: string; icon: IconComp; color: string }[] = [
-        { id: 'MTR', label: isTC ? '港鐵' : 'MTR', icon: MtrIcon, color: 'var(--mtr-color)' },
-        { id: 'LRT', label: isTC ? '輕鐵' : 'Light Rail', icon: Train, color: 'var(--lrt-color)' },
-        { id: 'BUS', label: isTC ? '巴士' : 'MTR Bus', icon: Bus, color: 'var(--bus-color)' },
+        { id: 'TRANSIT', label: isTC ? '路線' : 'Routes', icon: Compass, color: 'var(--primary-color)' },
+        { id: 'NEARBY', label: isTC ? '附近' : 'Nearby', icon: MapPin, color: '#38bdf8' },
         { id: 'FAV', label: isTC ? '收藏' : 'Fav', icon: Star, color: '#f59e0b' },
         { id: 'SETTINGS', label: isTC ? '更多' : 'More', icon: AboutIcon, color: 'var(--text-muted)' },
     ];
 
     return (
-        <nav className="bottom-nav">
+        <nav className="bottom-nav" aria-label={isTC ? '主導覽' : 'Main navigation'}>
             {tabs.map(tab => {
                 const isActive = currentTab === tab.id;
                 const Icon = tab.icon;
@@ -26,8 +24,10 @@ export default function Tabs() {
                 return (
                     <button
                         key={tab.id}
+                        type="button"
                         className={`nav-btn ${isActive ? 'active' : ''}`}
                         onClick={() => setTab(tab.id)}
+                        aria-current={isActive ? 'page' : undefined}
                         style={{
                             color: isActive ? tab.color : 'var(--text-muted)'
                         }}

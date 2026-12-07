@@ -19,7 +19,8 @@ import NearbyStationsSheet from '../components/NearbyStationsSheet';
 describe('Code review regression fixes', () => {
     beforeEach(() => {
         useAppStore.setState({
-            currentTab: 'MTR',
+            currentTab: 'TRANSIT',
+            activeModeFilter: 'MTR',
             language: 'EN',
             fontSize: 'default',
             searchQuery: '',
@@ -141,7 +142,7 @@ describe('Code review regression fixes', () => {
         });
 
         it('filters bus ETAs when a destination filter pill is clicked and shows no-trains when stop has no ETAs', () => {
-            useAppStore.setState({ currentTab: 'BUS', language: 'EN' });
+            useAppStore.setState({ currentTab: 'TRANSIT', activeModeFilter: 'BUS', language: 'EN' });
             const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
             qc.setQueryData(['eta', 'BUS', 'K51-D010', 'K51', 'EN'], [
                 { id: 'bus-1', stopId: 'K51-D010', destination: 'Tai Lam', time: '15:20', tti: '3 min', isScheduled: false },
@@ -160,7 +161,7 @@ describe('Code review regression fixes', () => {
         });
 
         it('shows "No upcoming departures" when bus route has data for other stops only', () => {
-            useAppStore.setState({ currentTab: 'BUS', language: 'EN' });
+            useAppStore.setState({ currentTab: 'TRANSIT', activeModeFilter: 'BUS', language: 'EN' });
             const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
             qc.setQueryData(['eta', 'BUS', 'K51-D010', 'K51', 'EN'], [
                 { id: 'bus-other', stopId: 'K51-D020', destination: 'Tai Lam', time: '15:20', tti: '3 min', isScheduled: false },
@@ -179,7 +180,7 @@ describe('Code review regression fixes', () => {
 
     describe('StationPicker search, bilingual state, and valid button nesting', () => {
         it('matches LRT route number in search', () => {
-            useAppStore.setState({ currentTab: 'LRT', searchQuery: '505', language: 'EN' });
+            useAppStore.setState({ currentTab: 'TRANSIT', activeModeFilter: 'LRT', searchQuery: '505', language: 'EN' });
             const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
             render(
@@ -193,7 +194,7 @@ describe('Code review regression fixes', () => {
         });
 
         it('renders matching bus stops immediately during search without getting stuck on Loading stops...', () => {
-            useAppStore.setState({ currentTab: 'BUS', searchQuery: 'K51', language: 'EN' });
+            useAppStore.setState({ currentTab: 'TRANSIT', activeModeFilter: 'BUS', searchQuery: 'K51', language: 'EN' });
             const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
             render(
@@ -207,7 +208,7 @@ describe('Code review regression fixes', () => {
         });
 
         it('does not nest <button> inside <button> and preserves bilingual nameTc on selection', () => {
-            useAppStore.setState({ currentTab: 'MTR', searchQuery: 'Whampoa', language: 'EN' });
+            useAppStore.setState({ currentTab: 'TRANSIT', activeModeFilter: 'MTR', searchQuery: 'Whampoa', language: 'EN' });
             const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
             const { container } = render(

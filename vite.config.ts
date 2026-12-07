@@ -22,7 +22,7 @@ export default defineConfig({
       manifest: {
         name: 'Train.ETA — Hong Kong Transit Arrival Times',
         short_name: 'Train.ETA',
-        description: 'Live arrival times for Hong Kong MTR, Light Rail, and MTR Bus.',
+        description: 'Live arrival times for Hong Kong MTR, Light Rail, MTR Bus, KMB, Citybus, Green Minibus, and NLB.',
         theme_color: '#1a1a1a',
         background_color: '#1a1a1a',
         display: 'standalone',
@@ -51,14 +51,26 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json}'],
+        globIgnores: ['data/**'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/rt\.data\.gov\.hk\/.*/i,
+            urlPattern: /\/data\/.*\.json$/i,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'transit-catalog-cache',
+              expiration: {
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
+              },
+            }
+          },
+          {
+            urlPattern: /^https:\/\/(rt\.data\.gov\.hk|data\.etabus\.gov\.hk|data\.etagmb\.gov\.hk)\/.*/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-eta-cache',
               expiration: {
-                maxEntries: 50,
+                maxEntries: 120,
                 maxAgeSeconds: 60 * 5, // 5 minutes max to prevent stale data
               },
               networkTimeoutSeconds: 5,

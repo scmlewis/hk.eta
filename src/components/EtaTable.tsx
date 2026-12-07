@@ -35,6 +35,7 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
         status: isTC ? '狀態' : 'Status',
         destination: isTC ? '終點站' : 'Destination',
         nextBus: isTC ? '下班巴士' : 'Next Bus',
+        nextMinibus: isTC ? '下班小巴' : 'Next Minibus',
         nextTrain: isTC ? '下班列車' : 'Next Train',
         scheduled: isTC ? '預定班次' : 'Scheduled',
         realtime: isTC ? '實時班次' : 'Real-time',
@@ -52,15 +53,32 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
 
             <div style={{ padding: '0.5rem 1rem' }}>
                 {(() => {
-                    const isBusTable = etas[0]?.platform?.includes('-D') || etas[0]?.id.startsWith('bus-');
+                    const firstId = etas[0]?.id ?? '';
+                    const isKmbTable = firstId.startsWith('kmb-');
+                    const isCtbTable = firstId.startsWith('ctb-');
+                    const isGmbTable = firstId.startsWith('gmb-');
+                    const isNlbTable = firstId.startsWith('nlb-');
+                    const isMultiRouteKmb = isKmbTable && new Set(etas.map(e => e.routeNo).filter(Boolean)).size > 1;
+                    const isBusTable =
+                        etas[0]?.platform?.includes('-D') ||
+                        firstId.startsWith('bus-') ||
+                        isCtbTable ||
+                        isGmbTable ||
+                        isNlbTable ||
+                        (isKmbTable && !isMultiRouteKmb);
                     const gridLayout = isBusTable ? '1fr 1fr 1fr' : '1.2fr 1.8fr 1fr';
+                    const rightColLabel = isGmbTable
+                        ? t.nextMinibus
+                        : (isBusTable || isKmbTable)
+                            ? t.nextBus
+                            : t.nextTrain;
 
                     return (
                         <>
                             <div style={{ display: 'grid', gridTemplateColumns: gridLayout, gap: '1rem', padding: '0.5rem 0', color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                                <div>{etas[0]?.routeNo ? t.line : t.arrival}</div>
+                                <div>{!isBusTable && etas[0]?.routeNo ? t.line : t.arrival}</div>
                                 <div>{isBusTable ? t.status : t.destination}</div>
-                                <div style={{ textAlign: 'right' }}>{isBusTable ? t.nextBus : t.nextTrain}</div>
+                                <div style={{ textAlign: 'right' }}>{rightColLabel}</div>
                             </div>
 
                             {etas.map((eta, index) => {
@@ -82,8 +100,18 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                 // Truncate MTR full datetimes to HH:MM; undefined for relative strings
                                 const displayTime = toHHMM(eta.time);
                                 const timeToDisplay = displayTime ?? '--:--';
-                                const routeColor = eta.routeNo ? getLineColor(eta.routeNo) : 'var(--text-color)';
-                                const isBus = eta.platform?.includes?.('-D') || eta.id?.startsWith?.('bus-');
+                                const routeColor = eta.routeNo
+                                    ? (eta.id.startsWith('kmb-')
+                                        ? 'var(--kmb-color)'
+                                        : eta.id.startsWith('ctb-')
+                                            ? 'var(--ctb-color)'
+                                            : eta.id.startsWith('gmb-')
+                                                ? 'var(--gmb-color)'
+                                                : eta.id.startsWith('nlb-')
+                                                    ? 'var(--nlb-color)'
+                                                    : getLineColor(eta.routeNo))
+                                    : 'var(--text-color)';
+                                const isBus = isBusTable;
                                 const isFirst = index === 0;
 
                                 return (
@@ -114,8 +142,13 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                         </div>
                                         <div>
                                             {isBus ? (
-                                                <div style={{ fontSize: '0.875rem', fontWeight: 500, color: eta.isScheduled ? '#e2e8f0' : '#10b981', background: eta.isScheduled ? 'rgba(255,255,255,0.05)' : 'rgba(16, 185, 129, 0.1)', padding: '2px 8px', borderRadius: '4px', display: 'inline-block' }}>
-                                                    {eta.isScheduled ? t.scheduled : t.realtime}
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', alignItems: 'flex-start' }}>
+                                                    <div style={{ fontSize: '0.875rem', fontWeight: 500, color: eta.isScheduled ? '#e2e8f0' : '#10b981', background: eta.isScheduled ? 'rgba(255,255,255,0.05)' : 'rgba(16, 185, 129, 0.1)', padding: '2px 8px', borderRadius: '4px', display: 'inline-block' }}>
+                                                        {eta.isScheduled ? t.scheduled : t.realtime}
+                                                    </div>
+                                                    {eta.remark && !/scheduled|原定班次/i.test(eta.remark) && (
+                                                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{eta.remark}</span>
+                                                    )}
                                                 </div>
                                             ) : (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>

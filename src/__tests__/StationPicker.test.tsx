@@ -11,20 +11,26 @@ const mockSetSearch = vi.fn();
 const mockSetReturnAnchor = vi.fn();
 let _currentTab = 'BUS';
 
-vi.mock('../store/useAppStore', () => ({
-  useAppStore: () => ({
-    language: 'EN',
-    searchQuery: '',
-    setSearchQuery: mockSetSearch,
-    selectedStation: null,
-    setSelectedStation: mockSetSelected,
-    returnAnchorGroupKey: null,
-    setReturnAnchorGroupKey: mockSetReturnAnchor,
-    favoriteStations: [],
-    toggleFavorite: vi.fn(),
-    currentTab: _currentTab
-  })
-}));
+vi.mock('../store/useAppStore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../store/useAppStore')>();
+  return {
+    ...actual,
+    useAppStore: () => ({
+      language: 'EN',
+      activeModeFilter: 'MTR',
+      setModeFilter: vi.fn(),
+      searchQuery: '',
+      setSearchQuery: mockSetSearch,
+      selectedStation: null,
+      setSelectedStation: mockSetSelected,
+      returnAnchorGroupKey: null,
+      setReturnAnchorGroupKey: mockSetReturnAnchor,
+      favoriteStations: [],
+      toggleFavorite: vi.fn(),
+      currentTab: _currentTab
+    })
+  };
+});
 
 vi.mock('../hooks/useMTRLineStatus', () => ({
   useMTRLineStatus: () => ({ statusMap: new Map(), isLoading: false }),

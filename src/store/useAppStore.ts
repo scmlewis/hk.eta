@@ -3,12 +3,14 @@ import { persist } from 'zustand/middleware';
 import type { Station, TransportMode } from '../types/eta';
 import type { NearbyStationGroups } from '../utils/geolocation';
 
-export type TabId = TransportMode | 'FAV' | 'SETTINGS';
+export type TabId = 'TRANSIT' | 'NEARBY' | 'FAV' | 'SETTINGS';
+
+export type ModeFilter = 'ALL' | TransportMode;
 
 export type FontSize = 'small' | 'default' | 'large';
 
 /** Bump whenever persisted state needs a migration. */
-export const PERSIST_VERSION = 2;
+export const PERSIST_VERSION = 3;
 
 // Station codes that were replaced in the MTR feed. Persisted favourites and the
 // last selected station may still carry the old ids, so map them on rehydrate.
@@ -18,6 +20,21 @@ const RETIRED_MTR_STATION_IDS: Record<string, string> = {
     LUM: 'LOP',
     SHF: 'SHM',
 };
+
+const LEGACY_MODE_TABS = new Set<string>(['MTR', 'LRT', 'BUS', 'KMB', 'CTB', 'GMB', 'NLB']);
+
+export function getStationFavoriteKey(station: Station): string {
+    if (station.mode === 'KMB' || station.mode === 'CTB') {
+        return `${station.mode}:${station.id}:${station.line ?? ''}:${station.bound ?? ''}:${station.serviceType ?? ''}`;
+    }
+    if (station.mode === 'GMB') {
+        return `${station.mode}:${station.gmbRouteId ?? station.id}:${station.gmbRouteSeq ?? ''}:${station.gmbStopSeq ?? ''}`;
+    }
+    if (station.mode === 'NLB') {
+        return `${station.mode}:${station.nlbRouteId ?? ''}:${station.id}`;
+    }
+    return `${station.mode}:${station.id}`;
+}
 
 function migrateStation(station: Station | null | undefined): Station | null | undefined {
     if (!station) return station;
@@ -32,6 +49,12 @@ export function migratePersistedState(persistedState: unknown): unknown {
     const state = persistedState as Record<string, unknown>;
     const next: Record<string, unknown> = { ...state };
 
+    // Migrate legacy operator-only tabs ('MTR' | 'LRT' | 'BUS') into TRANSIT + activeModeFilter
+    if (typeof state.currentTab === 'string' && LEGACY_MODE_TABS.has(state.currentTab)) {
+        next.activeModeFilter = state.currentTab as ModeFilter;
+        next.currentTab = 'TRANSIT';
+    }
+
     if ('selectedStation' in state) {
         const migrated = migrateStation(state.selectedStation as Station | null | undefined);
         next.selectedStation = migrated ?? null;
@@ -43,7 +66,7 @@ export function migratePersistedState(persistedState: unknown): unknown {
             .map(s => migrateStation(s as Station))
             .filter((s): s is Station => {
                 if (!s) return false;
-                const key = `${s.mode}:${s.id}`;
+                const key = getStationFavoriteKey(s);
                 if (seen.has(key)) return false;
                 seen.add(key);
                 return true;
@@ -55,6 +78,7 @@ export function migratePersistedState(persistedState: unknown): unknown {
 
 interface AppState {
     currentTab: TabId;
+    activeModeFilter: ModeFilter;
     language: 'EN' | 'TC';
     fontSize: FontSize;
     searchQuery: string;
@@ -67,6 +91,7 @@ interface AppState {
     locationError: string | null;
     isBottomSheetOpen: boolean;
     setTab: (tab: TabId) => void;
+    setModeFilter: (mode: ModeFilter) => void;
     setLanguage: (lang: 'EN' | 'TC') => void;
     setFontSize: (size: FontSize) => void;
     setSearchQuery: (query: string) => void;
@@ -83,7 +108,8 @@ interface AppState {
 export const useAppStore = create<AppState>()(
     persist(
         (set) => ({
-            currentTab: 'MTR',
+            currentTab: 'TRANSIT',
+            activeModeFilter: 'MTR',
             language: 'EN',
             fontSize: 'default',
             searchQuery: '',
@@ -94,17 +120,30 @@ export const useAppStore = create<AppState>()(
             isLocating: false,
             locationError: null,
             isBottomSheetOpen: false,
-            setTab: (tab) => set({ currentTab: tab, searchQuery: '', selectedStation: null, returnAnchorGroupKey: null, nearbyStations: null, locationError: null }),
+            setTab: (tab) => set((state) => ({
+                currentTab: tab,
+                searchQuery: '',
+                selectedStation: null,
+                returnAnchorGroupKey: null,
+                nearbyStations: tab === 'NEARBY' ? state.nearbyStations : null,
+                locationError: null,
+            })),
+            setModeFilter: (mode) => set({
+                activeModeFilter: mode,
+                selectedStation: null,
+                returnAnchorGroupKey: null,
+            }),
             setLanguage: (lang) => set({ language: lang }),
             setFontSize: (size) => set({ fontSize: size }),
             setSearchQuery: (query) => set({ searchQuery: query }),
             setSelectedStation: (station) => set({ selectedStation: station }),
             setReturnAnchorGroupKey: (groupKey) => set({ returnAnchorGroupKey: groupKey }),
             toggleFavorite: (station) => set((state) => {
-                const isFavorite = state.favoriteStations.some(s => s.id === station.id && s.mode === station.mode);
+                const targetKey = getStationFavoriteKey(station);
+                const isFavorite = state.favoriteStations.some(s => getStationFavoriteKey(s) === targetKey);
                 if (isFavorite) {
                     return {
-                        favoriteStations: state.favoriteStations.filter(s => !(s.id === station.id && s.mode === station.mode))
+                        favoriteStations: state.favoriteStations.filter(s => getStationFavoriteKey(s) !== targetKey)
                     };
                 }
                 return {
@@ -124,6 +163,7 @@ export const useAppStore = create<AppState>()(
             // Only persist user preferences and favourites — not ephemeral location state
             partialize: (state) => ({
                 currentTab: state.currentTab,
+                activeModeFilter: state.activeModeFilter,
                 language: state.language,
                 fontSize: state.fontSize,
                 favoriteStations: state.favoriteStations,

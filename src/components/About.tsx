@@ -129,21 +129,22 @@ export default function About() {
             <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>
                 {isTC ? (
                     <>
-                        Train.ETA 為一個輕量的即時車站到站資訊工具，提供港鐵、輕鐵與巴士的到站 ETA、目的地篩選、以及快速手動或自動刷新。
+                        Train.ETA 為一個輕量的香港實時交通到站資訊工具，涵蓋港鐵、輕鐵、港鐵巴士、九巴 / 龍運、城巴、專線小巴及新大嶼山巴士，提供即時到站時間、目的地篩選及自動刷新。
                     </>
                 ) : (
                     <>
-                        Train.ETA is a lightweight near-real-time transit companion providing MTR, Light Rail and selected bus arrival ETAs, destination filters, and quick manual or auto-refresh.
+                        Train.ETA is a lightweight, zero-backend Hong Kong transit companion providing near-real-time arrival ETAs across MTR, Light Rail, MTR Bus, KMB / LWB, Citybus, Green Minibus, and New Lantao Bus.
                     </>
                 )}
             </p>
 
             <h3 style={{ marginBottom: '0.4rem' }}>{isTC ? '主要功能' : 'Key Features'}</h3>
             <ul style={{ color: 'var(--text-muted)', marginBottom: '1rem', paddingLeft: '1.15rem' }}>
-                <li>{isTC ? '即時列車/巴士到站時間' : 'Near-real-time train / bus arrival times'}</li>
-                <li>{isTC ? '依方向或目的地篩選' : 'Filter by direction or destination'}</li>
-                <li>{isTC ? '最近車站（基於裝置定位）' : 'Nearby stations (based on device location)'}</li>
-                <li>{isTC ? '可收藏常用車站並快速查詢' : 'Save favorite stations for quick access'}</li>
+                <li>{isTC ? '涵蓋全港 7 大公共交通模式即時到站時間' : 'Live ETAs across 7 Hong Kong transit networks'}</li>
+                <li>{isTC ? '跨交通模式統一搜尋及九巴/城巴聯營路線標示' : 'Unified cross-mode search & joint KMB/Citybus badges'}</li>
+                <li>{isTC ? '依方向或目的地篩選班次' : 'Filter departures by direction or destination'}</li>
+                <li>{isTC ? '附近車站（基於裝置本地定位）' : 'Nearby stops (calculated locally on device)'}</li>
+                <li>{isTC ? '收藏常用車站及巴士站作快速查詢' : 'Save favorite stations & stops for one-tap access'}</li>
             </ul>
 
             <h3 style={{ marginBottom: '0.4rem' }}>{isTC ? '私隱與定位資料' : 'Privacy & Location'}</h3>

@@ -2,21 +2,22 @@ import { MapPin, Train, TramFront, Bus } from 'lucide-react';
 import type { NearbyStation, NearbyStationGroups } from '../utils/geolocation';
 import { MTR_LINE_NAMES } from '../utils/geolocation';
 import { useAppStore } from '../store/useAppStore';
+import { OPERATOR_ORDER, OPERATORS } from '../constants/operators';
+import type { TransportMode } from '../types/eta';
 
 type Props = {
     stations: NearbyStationGroups;
+    filterMode?: 'ALL' | TransportMode;
 };
 
-const MODE_ICON: Record<string, React.ReactNode> = {
+const MODE_ICON: Record<TransportMode, React.ReactNode> = {
     MTR: <Train size={14} />,
     LRT: <TramFront size={14} />,
     BUS: <Bus size={14} />,
-};
-
-const MODE_LABEL: Record<string, { en: string; tc: string }> = {
-    MTR: { en: 'MTR', tc: '港鐵' },
-    LRT: { en: 'LRT', tc: '輕鐵' },
-    BUS: { en: 'Bus', tc: '巴士' },
+    KMB: <Bus size={14} />,
+    CTB: <Bus size={14} />,
+    GMB: <Bus size={14} />,
+    NLB: <Bus size={14} />,
 };
 
 function formatDistance(km: number): string {
@@ -25,18 +26,21 @@ function formatDistance(km: number): string {
 }
 
 /** Resolve a raw line code or route number to a displayable string. */
-function resolveLineLabel(mode: string, line: string | undefined, isTC: boolean): string {
-    if (!line) return '';
+function resolveLineLabel(mode: TransportMode, line: string | undefined, isTC: boolean): string {
+    if (!line) {
+        if (mode === 'KMB') return isTC ? '查看此站所有路線' : 'All routes at this stop';
+        return '';
+    }
     if (mode === 'MTR') {
         const names = MTR_LINE_NAMES[line];
         if (names) return isTC ? names.tc : names.en;
     }
-    // LRT and BUS: `line` is the route number — display as-is
+    // LRT, BUS, KMB: `line` is the route number — display as-is
     return line;
 }
 
 interface SectionProps {
-    mode: 'MTR' | 'LRT' | 'BUS';
+    mode: TransportMode;
     entries: NearbyStation[];
     isTC: boolean;
     onSelect: (s: NearbyStation) => void;
@@ -47,7 +51,8 @@ interface SectionProps {
 function ModeSection({ mode, entries, isTC, onSelect, isLast, onStationSelected }: SectionProps) {
     if (entries.length === 0) return null;
 
-    const modeLabel = MODE_LABEL[mode][isTC ? 'tc' : 'en'];
+    const meta = OPERATORS[mode];
+    const modeLabel = isTC ? meta.labelTc : meta.labelEn;
 
     return (
         <div style={{ borderBottom: isLast ? 'none' : '1px solid rgba(255,255,255,0.06)' }}>
@@ -57,7 +62,7 @@ function ModeSection({ mode, entries, isTC, onSelect, isLast, onStationSelected 
                 alignItems: 'center',
                 gap: '0.35rem',
                 padding: '0.45rem 0.9rem 0.3rem',
-                color: 'var(--text-muted)',
+                color: meta.color,
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 letterSpacing: '0.05em',
@@ -137,11 +142,12 @@ function ModeSection({ mode, entries, isTC, onSelect, isLast, onStationSelected 
     );
 }
 
-export default function NearbyStations({ stations }: Props) {
+export default function NearbyStations({ stations, filterMode = 'ALL' }: Props) {
     const { language, setSelectedStation, setIsBottomSheetOpen } = useAppStore();
     const isTC = language === 'TC';
 
-    const activeModes = (['MTR', 'LRT', 'BUS'] as const).filter(m => stations[m].length > 0);
+    const modesToShow = filterMode === 'ALL' ? OPERATOR_ORDER : [filterMode];
+    const activeModes = modesToShow.filter(m => (stations[m]?.length ?? 0) > 0);
     if (activeModes.length === 0) return null;
 
     return (
@@ -174,7 +180,7 @@ export default function NearbyStations({ stations }: Props) {
                 <ModeSection
                     key={mode}
                     mode={mode}
-                    entries={stations[mode]}
+                    entries={stations[mode] ?? []}
                     isTC={isTC}
                     onSelect={setSelectedStation}
                     onStationSelected={() => setIsBottomSheetOpen(false)}

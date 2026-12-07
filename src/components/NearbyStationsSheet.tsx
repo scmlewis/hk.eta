@@ -3,6 +3,7 @@ import { X, RefreshCw, MapPin } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import NearbyStations from './NearbyStations';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
+import { loadKmbStops } from '../services/kmbCatalog';
 
 export default function NearbyStationsSheet() {
     const { isBottomSheetOpen, setIsBottomSheetOpen, nearbyStations, clearNearbyStations, isLocating, setIsLocating, setNearbyStations, locationError, setLocationError } = useAppStore();
@@ -26,14 +27,21 @@ export default function NearbyStationsSheet() {
         return null;
     }
 
-    const totalCount = nearbyStations.MTR.length + nearbyStations.LRT.length + nearbyStations.BUS.length;
+    const totalCount =
+        (nearbyStations.MTR?.length ?? 0) +
+        (nearbyStations.LRT?.length ?? 0) +
+        (nearbyStations.BUS?.length ?? 0) +
+        (nearbyStations.KMB?.length ?? 0);
 
     const handleRefresh = async () => {
         if (isLocating) return;
         setIsLocating(true);
         try {
-            const coords = await getCurrentPosition();
-            const results = findNearestStations(coords.latitude, coords.longitude);
+            const [coords, kmbStops] = await Promise.all([
+                getCurrentPosition(),
+                loadKmbStops().catch(() => null),
+            ]);
+            const results = findNearestStations(coords.latitude, coords.longitude, 3, kmbStops);
             setNearbyStations(results);
         } catch (err) {
             setLocationError(typeof err === 'string' ? err : 'Unable to get location.');

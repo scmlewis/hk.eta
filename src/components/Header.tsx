@@ -1,18 +1,48 @@
 import { Search, ChevronLeft, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { OPERATORS } from '../constants/operators';
 import TrainEtaIcon from './icons/TrainEtaIcon';
 
 export default function Header() {
-    const { language, setLanguage, currentTab, setSearchQuery, searchQuery, selectedStation, setSelectedStation } = useAppStore();
+    const { language, setLanguage, currentTab, activeModeFilter, setSearchQuery, searchQuery, selectedStation, setSelectedStation } = useAppStore();
     const isTC = language === 'TC';
 
-    const tabTitles: Record<string, string> = {
-        MTR: isTC ? '港鐵' : 'MTR',
-        LRT: isTC ? '輕鐵' : 'LRT',
-        BUS: isTC ? '巴士' : 'Bus',
-        FAV: isTC ? '收藏' : 'Fav',
-        SETTINGS: isTC ? '設定' : 'Settings'
+    const getHeaderSubtitle = (): string => {
+        if (currentTab === 'NEARBY') return isTC ? '附近' : 'Nearby';
+        if (currentTab === 'FAV') return isTC ? '收藏' : 'Fav';
+        if (currentTab === 'SETTINGS') return isTC ? '設定' : 'Settings';
+        if (activeModeFilter === 'ALL') return isTC ? '全部交通' : 'All Transit';
+        const op = OPERATORS[activeModeFilter];
+        if (!op) return isTC ? '全部交通' : 'All Transit';
+        return isTC ? op.shortTc : op.shortEn;
     };
+
+    const getSearchPlaceholder = (): string => {
+        if (activeModeFilter === 'ALL') {
+            return isTC ? '搜尋港鐵、輕鐵、九巴、城巴或小巴' : 'Search MTR, LRT, KMB, Citybus, GMB...';
+        }
+        if (activeModeFilter === 'MTR') {
+            return isTC ? '搜尋港鐵車站' : 'Search MTR Station';
+        }
+        if (activeModeFilter === 'LRT') {
+            return isTC ? '搜尋輕鐵路綫/車站' : 'Search LRT Route/Station';
+        }
+        if (activeModeFilter === 'BUS') {
+            return isTC ? '搜尋港鐵巴士路綫' : 'Search MTR Bus Route';
+        }
+        if (activeModeFilter === 'CTB') {
+            return isTC ? '搜尋城巴路綫或目的地' : 'Search Citybus Route or Destination';
+        }
+        if (activeModeFilter === 'GMB') {
+            return isTC ? '搜尋專線小巴路綫或地區' : 'Search Minibus Route or Region';
+        }
+        if (activeModeFilter === 'NLB') {
+            return isTC ? '搜尋嶼巴路綫或目的地' : 'Search NLB Route or Destination';
+        }
+        return isTC ? '搜尋九巴/龍運路綫或車站' : 'Search KMB / LWB Route or Stop';
+    };
+
+    const placeholder = getSearchPlaceholder();
 
     return (
         <header className="app-header" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -35,7 +65,7 @@ export default function Header() {
                         <>
                             <span style={{ height: '1rem', width: '1px', background: 'rgba(255,255,255,0.1)' }}></span>
                             <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                {tabTitles[currentTab] || currentTab}
+                                {getHeaderSubtitle()}
                             </span>
                             <span className="live-dot" aria-label={isTC ? '即時數據' : 'Live data'} title={isTC ? '即時數據' : 'Live data'} style={{ marginLeft: '0.35rem' }} />
                         </>
@@ -54,21 +84,13 @@ export default function Header() {
                 </div>
             </div>
 
-            {!selectedStation && (currentTab === 'MTR' || currentTab === 'LRT' || currentTab === 'BUS') && (
+            {!selectedStation && currentTab === 'TRANSIT' && (
                 <div style={{ position: 'relative', width: '100%' }}>
                     <Search size={15} aria-hidden="true" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
                     <input
                         type="text"
-                        aria-label={
-                            currentTab === 'MTR' ? (isTC ? '搜尋港鐵車站' : 'Search MTR Station') :
-                                currentTab === 'LRT' ? (isTC ? '搜尋輕鐵路綫/車站' : 'Search LRT Route/Station') :
-                                    (isTC ? '搜尋巴士路綫' : 'Search Bus Route')
-                        }
-                        placeholder={
-                            currentTab === 'MTR' ? (isTC ? '搜尋港鐵車站' : 'Search MTR Station') :
-                                currentTab === 'LRT' ? (isTC ? '搜尋輕鐵路綫/車站' : 'Search LRT Route/Station') :
-                                    (isTC ? '搜尋巴士路綫' : 'Search Bus Route')
-                        }
+                        aria-label={placeholder}
+                        placeholder={placeholder}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         style={{ width: '100%', padding: searchQuery ? '0.45rem 2.2rem 0.45rem 2.22rem' : '0.45rem 0.75rem 0.45rem 2.22rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'white', fontSize: '0.9rem' }}

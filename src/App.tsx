@@ -3,6 +3,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import Header from './components/Header';
 import BottomNav from './components/Tabs';
 import StationPicker from './components/StationPicker';
+import NearbyView from './components/NearbyView';
 import About from './components/About';
 import FloatingGeoButton from './components/FloatingGeoButton';
 import NearbyStationsSheet from './components/NearbyStationsSheet';
@@ -18,7 +19,7 @@ const FONT_SIZE_MAP: Record<string, string> = {
 };
 
 function App() {
-  const { currentTab, fontSize, language } = useAppStore();
+  const { currentTab, activeModeFilter, selectedStation, fontSize, language } = useAppStore();
 
   useEffect(() => {
     document.documentElement.style.fontSize = FONT_SIZE_MAP[fontSize] ?? FONT_SIZE_MAP.default;
@@ -28,11 +29,14 @@ function App() {
     document.documentElement.lang = language === 'TC' ? 'zh-Hant' : 'en';
   }, [language]);
 
-  const tabSeo = TAB_SEO[currentTab] ?? TAB_SEO.MTR;
+  const seoKey = currentTab === 'TRANSIT' && activeModeFilter !== 'ALL' ? activeModeFilter : currentTab;
+  const tabSeo = TAB_SEO[seoKey] ?? TAB_SEO.TRANSIT;
   const langKey = language === 'TC' ? 'tc' : 'en';
 
   const renderContent = () => {
+    if (selectedStation) return <StationPicker currentTab={currentTab} />;
     if (currentTab === 'SETTINGS') return <About />;
+    if (currentTab === 'NEARBY') return <NearbyView />;
 
     return (
       <StationPicker currentTab={currentTab} />

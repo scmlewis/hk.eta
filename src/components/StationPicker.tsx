@@ -3,15 +3,20 @@ import { ChevronDown, ChevronUp, RotateCw, Search, MapPin, Star } from 'lucide-r
 import { MTR_LINE_GROUPS, LRT_GROUPS, BUS_GROUPS } from '../constants/transportData';
 import { BUS_STOP_NAMES } from '../constants/busStopNames';
 import type { StationOption, TransportGroup } from '../constants/transportData';
-import { useAppStore } from '../store/useAppStore';
+import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
 import { useMTRLineStatus, type LineStatus } from '../hooks/useMTRLineStatus';
 import EtaDisplay from './EtaDisplay';
+import KmbBrowser from './KmbBrowser';
+import CtbBrowser from './CtbBrowser';
+import GmbBrowser from './GmbBrowser';
+import NlbBrowser from './NlbBrowser';
 import SEO from './SEO';
 import NearbyStations from './NearbyStations';
 import { fetchRouteStops, getStopName, collapseConsecutiveSameName, isCircularRoute } from '../services/busStops';
 import { scrollToElement, scrollToTop, setHeaderHeightVar } from '../utils/scroll';
 import { findInterchangeLines } from '../utils/interchange';
-import type { Station } from '../types/eta';
+import { OPERATOR_ORDER, OPERATORS } from '../constants/operators';
+import type { Station, TransportMode } from '../types/eta';
 
 type BusDisplayGroup = TransportGroup & {
     routeCode?: string;
@@ -132,7 +137,11 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 }
 
 export default function StationList({ currentTab }: { currentTab: string }) {
-    const { language, searchQuery, setSearchQuery, selectedStation, setSelectedStation, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, toggleFavorite } = useAppStore();
+    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, toggleFavorite } = useAppStore();
+    const effectiveMode: 'ALL' | TransportMode =
+        currentTab === 'TRANSIT'
+            ? activeModeFilter
+            : (['MTR', 'LRT', 'BUS', 'KMB', 'CTB', 'GMB', 'NLB'].includes(currentTab) ? (currentTab as TransportMode) : activeModeFilter);
     const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
     const [stationLastUpdated, setStationLastUpdated] = useState<string | null>(null);
     const refetchersRef = useRef<Array<() => void>>([]);
@@ -146,8 +155,8 @@ export default function StationList({ currentTab }: { currentTab: string }) {
     const directionHeaderRefs = useRef<Record<string, HTMLElement | null>>({});
     const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
-    // Poll line-wide MTR status only when on the MTR tab
-    const { statusMap: mtrLineStatus } = useMTRLineStatus(currentTab === 'MTR');
+    // Poll line-wide MTR status when viewing MTR
+    const { statusMap: mtrLineStatus } = useMTRLineStatus(currentTab !== 'FAV' && effectiveMode === 'MTR');
 
     useEffect(() => {
         // ensure CSS var for header height is set and kept in sync on resize
@@ -186,15 +195,19 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         }, 350);
     };
 
-    const prevTabRef = useRef(currentTab);
+    const prevModeRef = useRef(`${currentTab}:${effectiveMode}`);
     useEffect(() => {
-        if (prevTabRef.current === currentTab) return;
-        prevTabRef.current = currentTab;
-        setSelectedStation(null);
-        setSearchQuery('');
+        const nextKey = `${currentTab}:${effectiveMode}`;
+        if (prevModeRef.current === nextKey) return;
+        const prevTab = prevModeRef.current.split(':')[0];
+        prevModeRef.current = nextKey;
+        if (prevTab !== currentTab) {
+            setSelectedStation(null);
+            setSearchQuery('');
+        }
         setExpandedGroup(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentTab]);
+    }, [currentTab, effectiveMode]);
 
     const resolveName = useCallback((name: string | { en: string; tc: string } | undefined | null) => {
         if (!name) return '';
@@ -223,13 +236,60 @@ export default function StationList({ currentTab }: { currentTab: string }) {
     };
 
     const groups = useMemo(() => {
-        if (currentTab === 'MTR') return MTR_LINE_GROUPS;
-        if (currentTab === 'LRT') return LRT_GROUPS;
-        if (currentTab === 'BUS') {
+        if (effectiveMode === 'MTR') return MTR_LINE_GROUPS;
+        if (effectiveMode === 'LRT') return LRT_GROUPS;
+        if (effectiveMode === 'BUS') {
             return buildBusDirectionGroups(BUS_GROUPS);
         }
         return [];
-    }, [currentTab]);
+    }, [effectiveMode]);
+
+    // Unified cross-mode quick search results when `effectiveMode === 'ALL'` and a query is entered
+    const unifiedRailResults = useMemo(() => {
+        if (effectiveMode !== 'ALL') return [];
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return [];
+        const results: Array<{ station: Station; sublabel: string; color: string }> = [];
+        const seen = new Set<string>();
+
+        const pushIfMatch = (station: Station, sublabel: string, color: string) => {
+            const key = `${station.mode}:${station.id}`;
+            if (seen.has(key)) return;
+            const enMatch = station.name.toLowerCase().includes(q) || station.id.toLowerCase().includes(q) || (station.line?.toLowerCase().includes(q) ?? false);
+            const tcMatch = station.nameTc ? station.nameTc.includes(searchQuery.trim()) : false;
+            if (enMatch || tcMatch) {
+                seen.add(key);
+                results.push({ station, sublabel, color });
+            }
+        };
+
+        for (const g of MTR_LINE_GROUPS) {
+            const gLabel = typeof g.groupName === 'string' ? g.groupName : (language === 'TC' ? g.groupName.tc : g.groupName.en);
+            for (const s of g.stations) {
+                const nameEn = typeof s.name === 'string' ? s.name : s.name.en;
+                const nameTc = typeof s.name === 'string' ? undefined : s.name.tc;
+                pushIfMatch({ id: s.id, name: nameEn, nameTc, line: s.line, mode: 'MTR' }, gLabel, g.color);
+            }
+        }
+        for (const g of LRT_GROUPS) {
+            const routeNo = typeof g.groupName === 'string' ? g.groupName : g.groupName.en;
+            for (const s of g.stations) {
+                const nameEn = typeof s.name === 'string' ? s.name : s.name.en;
+                const nameTc = typeof s.name === 'string' ? undefined : s.name.tc;
+                pushIfMatch({ id: s.id, name: nameEn, nameTc, line: routeNo, mode: 'LRT' }, `LRT ${routeNo}`, g.color);
+            }
+        }
+        for (const g of BUS_GROUPS) {
+            const routeNo = typeof g.groupName === 'string' ? g.groupName : g.groupName.en;
+            for (const s of g.stations) {
+                const nameEn = typeof s.name === 'string' ? s.name : s.name.en;
+                const nameTc = typeof s.name === 'string' ? undefined : s.name.tc;
+                pushIfMatch({ id: s.id, name: nameEn, nameTc, line: routeNo, mode: 'BUS' }, `MTR Bus ${routeNo}`, g.color);
+            }
+        }
+
+        return results.slice(0, 20);
+    }, [effectiveMode, searchQuery, language]);
 
     const filteredGroups = useMemo(() => {
         const query = searchQuery.toLowerCase().trim();
@@ -266,7 +326,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
 
     useEffect(() => {
         if (!expandedGroup) return;
-        if (currentTab !== 'BUS') return;
+        if (effectiveMode !== 'BUS') return;
         const grp = groups.find((g: TransportGroup) => getGroupKey(g.groupName) === expandedGroup) as BusDisplayGroup | undefined;
         if (!grp) return;
         const routeKey = grp.routeCode || (typeof grp.groupName === 'string' ? grp.groupName : (grp.groupName.en || grp.groupName.tc || resolveName(grp.groupName)));
@@ -483,7 +543,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         return () => {
             cancelled = true;
         };
-    }, [expandedGroup, currentTab, groups, language, resolveName]);
+    }, [expandedGroup, effectiveMode, groups, language, resolveName]);
 
     useEffect(() => {
         setStationLastUpdated(null);
@@ -542,7 +602,8 @@ export default function StationList({ currentTab }: { currentTab: string }) {
 
     // Star toggle button component
     const StarToggle = ({ station }: { station: Station }) => {
-        const isFav = favoriteStations.some(s => s.id === station.id && s.mode === station.mode);
+        const targetKey = getStationFavoriteKey(station);
+        const isFav = favoriteStations.some(s => getStationFavoriteKey(s) === targetKey);
         return (
             <button
                 type="button"
@@ -569,8 +630,9 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         const station = selectedStation;
         const interchangeLines = station.mode === 'MTR' ? findInterchangeLines(station.id) : [];
         const stationName = resolveStationName(station);
-        const modeLabel = station.mode === 'MTR' ? 'MTR' : station.mode === 'LRT' ? 'Light Rail' : 'Bus';
-        const modeLabelTc = station.mode === 'MTR' ? '港鐵' : station.mode === 'LRT' ? '輕鐵' : '巴士';
+        const opMeta = OPERATORS[station.mode];
+        const modeLabel = opMeta?.labelEn ?? 'Transit';
+        const modeLabelTc = opMeta?.labelTc ?? '交通';
         const stationTitle = language === 'TC'
             ? `${modeLabelTc}到站時間 — ${stationName}`
             : `${modeLabel} Arrival Time — ${stationName}`;
@@ -612,12 +674,16 @@ export default function StationList({ currentTab }: { currentTab: string }) {
 
     // FAV tab: show only favorited stations grouped by mode
     if (currentTab === 'FAV') {
-        const grouped = {
+        const grouped: Record<TransportMode, Station[]> = {
             MTR: favoriteStations.filter(s => s.mode === 'MTR'),
             LRT: favoriteStations.filter(s => s.mode === 'LRT'),
             BUS: favoriteStations.filter(s => s.mode === 'BUS'),
+            KMB: favoriteStations.filter(s => s.mode === 'KMB'),
+            CTB: favoriteStations.filter(s => s.mode === 'CTB'),
+            GMB: favoriteStations.filter(s => s.mode === 'GMB'),
+            NLB: favoriteStations.filter(s => s.mode === 'NLB'),
         };
-        const hasAny = grouped.MTR.length > 0 || grouped.LRT.length > 0 || grouped.BUS.length > 0;
+        const hasAny = OPERATOR_ORDER.some(m => grouped[m].length > 0);
 
         return (
             <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -643,12 +709,11 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                         </p>
                     </div>
                 ) : (
-                    (['MTR', 'LRT', 'BUS'] as const).map(mode => {
+                    OPERATOR_ORDER.map(mode => {
                         if (grouped[mode].length === 0) return null;
-                        const modeLabel = mode === 'MTR' ? (language === 'TC' ? '港鐵' : 'MTR')
-                            : mode === 'LRT' ? (language === 'TC' ? '輕鐵' : 'Light Rail')
-                            : (language === 'TC' ? '巴士' : 'Bus');
-                        const modeColor = mode === 'MTR' ? 'var(--mtr-color)' : mode === 'LRT' ? 'var(--lrt-color)' : 'var(--bus-color)';
+                        const op = OPERATORS[mode];
+                        const modeLabel = language === 'TC' ? op.labelTc : op.labelEn;
+                        const modeColor = op.color;
                         return (
                             <div key={mode} className="glass-card" style={{ padding: 0, overflow: 'hidden', marginBottom: '0.4rem' }}>
                                 <div style={{
@@ -663,9 +728,10 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 <div>
                                     {grouped[mode].map(station => {
                                         const nameStr = resolveStationName(station);
+                                        const destStr = language === 'TC' ? station.destTc : station.destEn;
                                         return (
                                             <div
-                                                key={`${station.id}-${station.mode}`}
+                                                key={getStationFavoriteKey(station)}
                                                 className="station-row"
                                                 style={{
                                                     width: '100%', padding: '0 0.75rem 0 0', minHeight: '44px',
@@ -687,9 +753,16 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                         border: 'none', background: 'transparent', color: 'white', cursor: 'pointer',
                                                     }}
                                                 >
-                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${modeColor}` }}></div>
-                                                    <span style={{ fontSize: '0.95rem', fontWeight: 600, flex: 1 }}>{nameStr}</span>
-                                                    {station.line && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', flexShrink: 0 }}>{station.line}</span>}
+                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${modeColor}`, flexShrink: 0 }}></div>
+                                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                                        <div style={{ fontSize: '0.95rem', fontWeight: 600 }}>{nameStr}</div>
+                                                        {destStr && (
+                                                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                                                                {language === 'TC' ? `往 ${destStr}` : `To ${destStr}`}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    {station.line && <span style={{ fontSize: '0.76rem', fontWeight: 700, color: mode === 'KMB' ? '#fca5a5' : 'var(--text-muted)', flexShrink: 0 }}>{station.line}</span>}
                                                 </button>
                                                 <StarToggle station={station} />
                                             </div>
@@ -704,15 +777,151 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         );
     }
 
+    const modeFilterBar = currentTab === 'TRANSIT' ? (
+        <div className="filter-container" role="tablist" aria-label={language === 'TC' ? '交通模式篩選' : 'Transport mode filter'} style={{ marginBottom: '0.25rem' }}>
+            <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === 'ALL'}
+                className={`filter-pill ${effectiveMode === 'ALL' ? 'active' : ''}`}
+                onClick={() => setModeFilter('ALL')}
+            >
+                {language === 'TC' ? '全部' : 'All'}
+            </button>
+            {OPERATOR_ORDER.map((mode) => {
+                const op = OPERATORS[mode];
+                return (
+                    <button
+                        key={mode}
+                        type="button"
+                        role="tab"
+                        aria-selected={effectiveMode === mode}
+                        className={`filter-pill ${effectiveMode === mode ? 'active' : ''}`}
+                        onClick={() => setModeFilter(mode)}
+                    >
+                        {language === 'TC' ? op.shortTc : op.shortEn}
+                    </button>
+                );
+            })}
+        </div>
+    ) : null;
+
+    if (effectiveMode === 'KMB') {
+        return (
+            <div key="KMB" className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {modeFilterBar}
+                <KmbBrowser searchQuery={searchQuery} onClearSearch={() => setSearchQuery('')} />
+            </div>
+        );
+    }
+
+    if (effectiveMode === 'CTB') {
+        return (
+            <div key="CTB" className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {modeFilterBar}
+                <CtbBrowser searchQuery={searchQuery} onClearSearch={() => setSearchQuery('')} />
+            </div>
+        );
+    }
+
+    if (effectiveMode === 'GMB') {
+        return (
+            <div key="GMB" className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {modeFilterBar}
+                <GmbBrowser searchQuery={searchQuery} onClearSearch={() => setSearchQuery('')} />
+            </div>
+        );
+    }
+
+    if (effectiveMode === 'NLB') {
+        return (
+            <div key="NLB" className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {modeFilterBar}
+                <NlbBrowser searchQuery={searchQuery} onClearSearch={() => setSearchQuery('')} />
+            </div>
+        );
+    }
+
+    if (effectiveMode === 'ALL') {
+        const hasQuery = searchQuery.trim().length > 0;
+        return (
+            <div key="ALL" className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {modeFilterBar}
+                {!hasQuery ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+                        {OPERATOR_ORDER.map((mode) => {
+                            const op = OPERATORS[mode];
+                            return (
+                                <button
+                                    key={mode}
+                                    type="button"
+                                    className="glass-card station-row"
+                                    onClick={() => setModeFilter(mode)}
+                                    style={{
+                                        padding: '1rem',
+                                        textAlign: 'left',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '0.35rem',
+                                        borderLeft: `3px solid ${op.color}`,
+                                    }}
+                                >
+                                    <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-color)' }}>
+                                        {language === 'TC' ? op.labelTc : op.labelEn}
+                                    </span>
+                                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                        {language === 'TC' ? '瀏覽所有路線' : 'Browse routes'}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <>
+                        {unifiedRailResults.length > 0 && (
+                            <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+                                <div style={{ padding: '0.55rem 1rem', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                                    {language === 'TC' ? '港鐵 / 輕鐵 / 港鐵巴士' : 'MTR / Light Rail / MTR Bus'}
+                                </div>
+                                {unifiedRailResults.map(({ station, sublabel, color }) => {
+                                    const label = resolveStationName(station);
+                                    return (
+                                        <div key={`${station.mode}:${station.id}`} className="station-row" style={{ display: 'flex', alignItems: 'center', paddingRight: '0.75rem', borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedStation(station)}
+                                                style={{ flex: 1, padding: '0.7rem 0.5rem 0.7rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left', color: 'white' }}
+                                            >
+                                                <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${color}`, flexShrink: 0 }} />
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    <div style={{ fontSize: '0.94rem', fontWeight: 600 }}>{label}</div>
+                                                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{sublabel}</div>
+                                                </div>
+                                            </button>
+                                            <StarToggle station={station} />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                        <KmbBrowser searchQuery={searchQuery} compactLimit={10} />
+                        <CtbBrowser searchQuery={searchQuery} compactLimit={10} />
+                        <GmbBrowser searchQuery={searchQuery} compactLimit={10} />
+                        <NlbBrowser searchQuery={searchQuery} compactLimit={10} />
+                    </>
+                )}
+            </div>
+        );
+    }
+
     return (
-        <div key={currentTab} role="listbox" className="accordion-list tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            {/* Nearby stations pinned section — filtered to current tab's mode only */}
+        <div key={`${currentTab}-${effectiveMode}`} role="listbox" className="accordion-list tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            {modeFilterBar}
+            {/* Nearby stations pinned section — filtered to current mode only */}
             {nearbyStations && !searchQuery.trim() && (() => {
-                const isTransportTab = currentTab === 'MTR' || currentTab === 'LRT' || currentTab === 'BUS';
-                if (!isTransportTab) return null;
-                const modeArr = nearbyStations[currentTab as 'MTR' | 'LRT' | 'BUS'];
+                const modeArr = nearbyStations[effectiveMode] ?? [];
                 if (modeArr.length > 0) {
-                    const filtered = { MTR: [], LRT: [], BUS: [], [currentTab]: modeArr } as typeof nearbyStations;
+                    const filtered = { MTR: [], LRT: [], BUS: [], KMB: [], [effectiveMode]: modeArr } as typeof nearbyStations;
                     return <NearbyStations stations={filtered} />;
                 }
                 // Location was found but no stations within threshold for this mode
@@ -842,7 +1051,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                             <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                     <span style={{ fontSize: '1.05rem', fontWeight: 700 }}>{resolveName(group.groupName)}</span>
-                                    {currentTab === 'MTR' && (() => {
+                                    {effectiveMode === 'MTR' && (() => {
                                         const lineCode = getLineCode(group);
                                         if (!lineCode) return null;
                                         const entry = mtrLineStatus.get(lineCode);
@@ -856,7 +1065,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                         );
                                     })()}
                                 </div>
-                                {group.desc && currentTab !== 'BUS' && <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{resolveName(group.desc)}</span>}
+                                {group.desc && effectiveMode !== 'BUS' && <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{resolveName(group.desc)}</span>}
                             </div>
                         </div>
                         {expandedGroup === getGroupKey(group.groupName) ? <ChevronUp size={18} color="var(--text-muted)" /> : <ChevronDown size={18} color="var(--text-muted)" />}
@@ -869,10 +1078,10 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 const busGroup = 'routeCode' in group ? group as BusDisplayGroup : undefined;
                                 const routeKey = busGroup?.routeCode || key;
                                 const directionCode = busGroup?.directionCode;
-                                const dynamicKey = currentTab === 'BUS' ? `${routeKey}:${directionCode || 'ALL'}` : key;
+                                const dynamicKey = effectiveMode === 'BUS' ? `${routeKey}:${directionCode || 'ALL'}` : key;
                                 const dyn = dynamicStops[dynamicKey];
                                 
-                                if (currentTab === 'BUS') {
+                                if (effectiveMode === 'BUS') {
                                     // When searching, render the already-filtered static stops immediately
                                     // instead of blocking on `expandedGroup`-gated live fetches.
                                     if (searchQuery.trim()) {
@@ -962,7 +1171,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 } else {
                                     if (!dyn) return group.stations.map((station) => {
                                         const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
-                                        const stationObj = toStation(station, currentTab as Station['mode']);
+                                        const stationObj = toStation(station, effectiveMode as Station['mode']);
                                         return (
                                             <div
                                                 key={station.id}
@@ -990,7 +1199,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 }
 
                                 const dirKeys = Object.keys(dyn.byDir ?? {});
-                                if (currentTab === 'BUS' && dirKeys.length === 1) {
+                                if (effectiveMode === 'BUS' && dirKeys.length === 1) {
                                     const d = dirKeys[0];
                                     const dirStops = dyn.byDir![d];
                                     const isCircular = !!busGroup?.isCircularRoute || isCircularRoute(routeKey, group.desc);

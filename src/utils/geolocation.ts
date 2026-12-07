@@ -5,7 +5,8 @@ import {
     LRT_STOP_COORDS,
     BUS_STOP_COORDS,
 } from '../constants/stationCoords';
-import type { Station } from '../types/eta';
+import { getCachedKmbStops, type KmbStop } from '../services/kmbCatalog';
+import type { Station, TransportMode } from '../types/eta';
 
 // ---------------------------------------------------------------------------
 // Browser Geolocation wrapper
@@ -90,13 +91,21 @@ export interface NearbyStationGroups {
     MTR: NearbyStation[];
     LRT: NearbyStation[];
     BUS: NearbyStation[];
+    KMB?: NearbyStation[];
+    CTB?: NearbyStation[];
+    GMB?: NearbyStation[];
+    NLB?: NearbyStation[];
 }
 
 // ---------------------------------------------------------------------------
 // Candidate builder
 // ---------------------------------------------------------------------------
 
-function buildCandidates(userLat: number, userLng: number): NearbyStation[] {
+function buildCandidates(
+    userLat: number,
+    userLng: number,
+    kmbStops?: Record<string, KmbStop> | null
+): NearbyStation[] {
     const candidates: NearbyStation[] = [];
 
     // ---- MTR ----
@@ -139,7 +148,7 @@ function buildCandidates(userLat: number, userLng: number): NearbyStation[] {
         }
     }
 
-    // ---- BUS ----
+    // ---- MTR BUS ----
     for (const group of BUS_GROUPS) {
         const routeNo = typeof group.groupName === 'string' ? group.groupName : group.groupName.en;
         for (const s of group.stations) {
@@ -159,6 +168,34 @@ function buildCandidates(userLat: number, userLng: number): NearbyStation[] {
         }
     }
 
+    // ---- KMB / LWB (when stop catalog is loaded) ----
+    const stopsSource = kmbStops !== undefined ? kmbStops : getCachedKmbStops();
+    if (stopsSource) {
+        // Quick bounding-box pre-filter (~0.03 deg ≈ 3.3 km) to avoid trig on all 6,700 stops
+        const latDelta = 0.032;
+        const lngDelta = 0.035;
+        for (const stop of Object.values(stopsSource)) {
+            if (
+                Math.abs(stop.lat - userLat) > latDelta ||
+                Math.abs(stop.lng - userLng) > lngDelta
+            ) {
+                continue;
+            }
+            const distanceKm = haversineDistanceKm(userLat, userLng, stop.lat, stop.lng);
+            if (distanceKm <= NEARBY_THRESHOLD_KM) {
+                candidates.push({
+                    id: stop.id,
+                    name: stop.nameEn,
+                    nameTc: stop.nameTc,
+                    mode: 'KMB',
+                    lat: stop.lat,
+                    lng: stop.lng,
+                    distanceKm,
+                });
+            }
+        }
+    }
+
     return candidates;
 }
 
@@ -170,7 +207,7 @@ function buildCandidates(userLat: number, userLng: number): NearbyStation[] {
 export const NEARBY_THRESHOLD_KM = 3;
 
 /**
- * Returns the nearest stations grouped by transport mode (MTR / LRT / BUS).
+ * Returns the nearest stations grouped by transport mode (MTR / LRT / BUS / KMB).
  * Each group is sorted ascending by distance, filtered to within NEARBY_THRESHOLD_KM,
  * and capped at `limitPerMode` entries.
  */
@@ -178,10 +215,11 @@ export function findNearestStations(
     userLat: number,
     userLng: number,
     limitPerMode = 3,
+    kmbStops?: Record<string, KmbStop> | null,
 ): NearbyStationGroups {
-    const all = buildCandidates(userLat, userLng);
+    const all = buildCandidates(userLat, userLng, kmbStops);
 
-    const pick = (mode: 'MTR' | 'LRT' | 'BUS') => {
+    const pick = (mode: TransportMode) => {
         const sorted = all
             .filter((s) => s.mode === mode && s.distanceKm <= NEARBY_THRESHOLD_KM)
             .sort((a, b) => a.distanceKm - b.distanceKm);
@@ -204,5 +242,6 @@ export function findNearestStations(
         MTR: pick('MTR'),
         LRT: pick('LRT'),
         BUS: pick('BUS'),
+        KMB: pick('KMB'),
     };
 }

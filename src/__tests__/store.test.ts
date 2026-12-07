@@ -11,7 +11,8 @@ beforeEach(() => {
   };
   // reset store to defaults by directly setting state
   useAppStore.setState({
-    currentTab: 'MTR',
+    currentTab: 'TRANSIT',
+    activeModeFilter: 'MTR',
     language: 'EN',
     searchQuery: '',
     selectedStation: null,
@@ -26,12 +27,14 @@ beforeEach(() => {
 
 describe('useAppStore basic flows', () => {
   it('changes language and tab', () => {
-    const { setLanguage, setTab } = useAppStore.getState();
+    const { setLanguage, setTab, setModeFilter } = useAppStore.getState();
     setLanguage('TC');
-    setTab('BUS');
+    setTab('FAV');
+    setModeFilter('KMB');
     const s = useAppStore.getState();
     expect(s.language).toBe('TC');
-    expect(s.currentTab).toBe('BUS');
+    expect(s.currentTab).toBe('FAV');
+    expect(s.activeModeFilter).toBe('KMB');
   });
 
   it('toggles favorite stations', () => {
@@ -135,14 +138,14 @@ describe('useAppStore geolocation flows', () => {
       nearbyStations: mockStations,
       isBottomSheetOpen: true,
       locationError: 'test',
-      currentTab: 'MTR'
+      currentTab: 'TRANSIT'
     });
 
     const { setTab } = useAppStore.getState();
-    setTab('BUS');
+    setTab('FAV');
 
     const s = useAppStore.getState();
-    expect(s.currentTab).toBe('BUS');
+    expect(s.currentTab).toBe('FAV');
     expect(s.nearbyStations).toBeNull();
     expect(s.locationError).toBeNull();
   });

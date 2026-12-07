@@ -36,7 +36,8 @@ import { findNearestStations } from '../utils/geolocation';
 describe('Geolocation Feature Integration Tests', () => {
     beforeEach(() => {
         useAppStore.setState({
-            currentTab: 'MTR',
+            currentTab: 'TRANSIT',
+            activeModeFilter: 'MTR',
             language: 'EN',
             searchQuery: '',
             selectedStation: null,
@@ -239,14 +240,14 @@ describe('Geolocation Feature Integration Tests', () => {
                 nearbyStations: mockStations,
                 isBottomSheetOpen: true,
                 locationError: null,
-                currentTab: 'MTR',
+                currentTab: 'TRANSIT',
             });
 
             const { setTab } = useAppStore.getState();
-            setTab('BUS');
+            setTab('FAV');
 
             const state = useAppStore.getState();
-            expect(state.currentTab).toBe('BUS');
+            expect(state.currentTab).toBe('FAV');
             expect(state.nearbyStations).toBeNull();
             expect(state.locationError).toBeNull();
         });
@@ -317,7 +318,7 @@ describe('Geolocation Feature Integration Tests', () => {
             const { setLanguage, setTab, toggleFavorite } = useAppStore.getState();
 
             setLanguage('TC');
-            setTab('BUS');
+            setTab('FAV');
 
             const station = {
                 id: 'S1',
@@ -329,7 +330,7 @@ describe('Geolocation Feature Integration Tests', () => {
 
             const state = useAppStore.getState();
             expect(state.language).toBe('TC');
-            expect(state.currentTab).toBe('BUS');
+            expect(state.currentTab).toBe('FAV');
             expect(state.favoriteStations).toHaveLength(1);
             // These should be persisted via localStorage
         });
