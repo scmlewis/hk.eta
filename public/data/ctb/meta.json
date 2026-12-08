@@ -1,5 +1,7 @@
 {
-  "generatedAt": "2026-12-07T12:43:38.814Z",
+  "generatedAt": "2026-12-08T11:40:00.036Z",
   "routeCount": 409,
-  "source": "https://rt.data.gov.hk/v2/transport/citybus/route/CTB"
+  "routeDirCount": 690,
+  "stopCount": 2594,
+  "source": "https://rt.data.gov.hk/v2/transport/citybus"
 }

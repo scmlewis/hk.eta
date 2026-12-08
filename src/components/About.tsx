@@ -1,7 +1,7 @@
 import { useAppStore } from '../store/useAppStore';
 import { useMTRLineStatus } from '../hooks/useMTRLineStatus';
 import { MTR_LINE_COLORS } from '../constants/mtrData';
-import type { FontSize } from '../store/useAppStore';
+import type { FontSize, ThemeMode } from '../store/useAppStore';
 
 const MTR_LINE_NAMES: Record<string, { en: string; tc: string }> = {
     TCL: { en: 'Tung Chung', tc: '東涌' },
@@ -26,9 +26,15 @@ const STATUS_DOT_COLORS: Record<string, string> = {
 };
 
 export default function About() {
-    const { language, fontSize, setFontSize } = useAppStore();
+    const { language, fontSize, setFontSize, theme, setTheme } = useAppStore();
     const isTC = language === 'TC';
     const { statusMap, isLoading: statusLoading } = useMTRLineStatus();
+
+    const themeOptions: { value: ThemeMode; label: string; icon: string }[] = [
+        { value: 'dark', label: isTC ? '深色' : 'Dark', icon: '🌙' },
+        { value: 'light', label: isTC ? '淺色' : 'Light', icon: '☀️' },
+        { value: 'auto', label: isTC ? '自動' : 'Auto', icon: '◐' },
+    ];
 
     const fontSizeOptions: { value: FontSize; label: string; preview: string }[] = [
         { value: 'small', label: isTC ? '細' : 'S', preview: '14px' },
@@ -82,6 +88,45 @@ export default function About() {
 
             {/* Settings */}
             <h2 style={{ marginBottom: '0.6rem', fontSize: '1.15rem' }}>{isTC ? '設定' : 'Settings'}</h2>
+
+            {/* Theme Setting */}
+            <div style={{ marginBottom: '1.1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    {isTC ? '外觀主題' : 'Appearance'}
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    {themeOptions.map(opt => (
+                        <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setTheme(opt.value)}
+                            style={{
+                                flex: 1,
+                                padding: '0.58rem 0.5rem',
+                                borderRadius: '10px',
+                                border: theme === opt.value
+                                    ? '1.5px solid var(--primary-color)'
+                                    : '1px solid var(--border-color)',
+                                background: theme === opt.value
+                                    ? 'rgba(59, 130, 246, 0.12)'
+                                    : 'var(--surface-card)',
+                                color: theme === opt.value ? 'var(--text-color)' : 'var(--text-muted)',
+                                fontWeight: 600,
+                                fontSize: '0.85rem',
+                                cursor: 'pointer',
+                                transition: 'all 0.15s ease',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '0.35rem',
+                            }}
+                        >
+                            <span>{opt.icon}</span>
+                            <span>{opt.label}</span>
+                        </button>
+                    ))}
+                </div>
+            </div>
 
             {/* Font Size Setting */}
             <div style={{ marginBottom: '1.25rem' }}>

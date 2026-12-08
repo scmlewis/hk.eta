@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Star } from 'lucide-react';
-import { useAppStore } from '../store/useAppStore';
+import { Home, Star, Sun } from 'lucide-react';
+import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import { QUERY_CONFIG } from '../constants/config';
 import { fetchMTR, fetchLRT, fetchBus, extractBusRoute } from '../services/api';
@@ -41,10 +41,18 @@ function formatPill(eta: ETA, isTC: boolean): { text: string; urgent: boolean } 
 }
 
 export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }: FavoriteEtaCardProps) {
-    const { language } = useAppStore();
+    const { language, favoriteGroups, setFavoriteGroup } = useAppStore();
     const isTC = language === 'TC';
     const op = OPERATORS[station.mode];
     const modeColor = op?.color ?? 'var(--primary-color)';
+    const favKey = getStationFavoriteKey(station);
+    const currentGroup = favoriteGroups?.[favKey];
+
+    const handleCycleGroup = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        const next = !currentGroup ? 'MORNING' : currentGroup === 'MORNING' ? 'HOME' : null;
+        setFavoriteGroup?.(station, next);
+    };
 
     const { data: previewEtas, isLoading } = useQuery<ETA[]>({
         queryKey: [
@@ -117,7 +125,7 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                 minHeight: '56px',
                 display: 'flex',
                 alignItems: 'center',
-                borderBottom: '1px solid rgba(255,255,255,0.04)',
+                borderBottom: '1px solid var(--border-color)',
             }}
         >
             <button
@@ -132,7 +140,7 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                     justifyContent: 'space-between',
                     gap: '0.65rem',
                     textAlign: 'left',
-                    color: 'white',
+                    color: 'var(--text-color)',
                     minWidth: 0,
                 }}
             >
@@ -143,12 +151,12 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                                 minWidth: '44px',
                                 padding: '0.16rem 0.35rem',
                                 borderRadius: '6px',
-                                background: 'rgba(255,255,255,0.06)',
+                                background: 'var(--surface-card)',
                                 border: `1px solid ${modeColor}`,
                                 fontSize: '0.76rem',
                                 fontWeight: 800,
                                 textAlign: 'center',
-                                color: 'white',
+                                color: 'var(--text-color)',
                                 flexShrink: 0,
                             }}
                         >
@@ -188,7 +196,7 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                                             ? (pill.urgent ? 'rgba(16,185,129,0.18)' : 'rgba(59,130,246,0.16)')
                                             : 'rgba(255,255,255,0.05)',
                                         color: i === 0
-                                            ? (pill.urgent ? '#10b981' : '#e2e8f0')
+                                            ? (pill.urgent ? '#10b981' : 'var(--text-color)')
                                             : 'var(--text-muted)',
                                         whiteSpace: 'nowrap',
                                     }}
@@ -203,6 +211,37 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                         </span>
                     )}
                 </div>
+            </button>
+
+            <button
+                type="button"
+                aria-label={
+                    currentGroup === 'MORNING'
+                        ? (isTC ? '分組：上班（點擊切換至回家）' : 'Group: Morning (tap for Home)')
+                        : currentGroup === 'HOME'
+                            ? (isTC ? '分組：回家（點擊取消分組）' : 'Group: Home (tap to clear)')
+                            : (isTC ? '加入通勤分組' : 'Assign commute group')
+                }
+                title={
+                    currentGroup === 'MORNING'
+                        ? (isTC ? '上班' : 'Morning')
+                        : currentGroup === 'HOME'
+                            ? (isTC ? '回家' : 'Home')
+                            : (isTC ? '設定分組（上班 / 回家）' : 'Tag Morning / Home')
+                }
+                onClick={handleCycleGroup}
+                style={{
+                    padding: '4px 5px',
+                    borderRadius: '6px',
+                    color: currentGroup === 'MORNING' ? '#f59e0b' : currentGroup === 'HOME' ? '#38bdf8' : 'var(--text-muted)',
+                    opacity: currentGroup ? 1 : 0.45,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                }}
+            >
+                {currentGroup === 'HOME' ? <Home size={14} /> : <Sun size={14} />}
             </button>
 
             <button

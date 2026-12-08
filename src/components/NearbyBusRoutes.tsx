@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bus } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { fetchKmbStopEta } from '../services/kmbApi';
+import { fetchCtbEta } from '../services/ctbApi';
 import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
@@ -62,10 +63,30 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
         return routes;
     }, [items]);
 
+    const ctbTargets = useMemo(() => {
+        const seen = new Set<string>();
+        const list: Array<{ stopId: string; route: string; bound?: 'O' | 'I' }> = [];
+        for (const item of items) {
+            if (item.mode !== 'CTB') continue;
+            const key = `${item.stopId}_${item.route.toUpperCase()}_${item.bound ?? ''}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                list.push({ stopId: item.stopId, route: item.route, bound: item.bound });
+                if (list.length >= 10) break;
+            }
+        }
+        return list;
+    }, [items]);
+
+    const ctbTargetKey = useMemo(
+        () => ctbTargets.map((t) => `${t.stopId}:${t.route}:${t.bound ?? ''}`).join(','),
+        [ctbTargets]
+    );
+
     const { data: etasByStopRoute, isLoading } = useQuery<Record<string, ETA[]>>({
-        queryKey: ['nearby-bus-stop-etas', uniqueKmbStopIds.join(','), uniqueMtrBusRoutes.join(','), language],
+        queryKey: ['nearby-bus-stop-etas', uniqueKmbStopIds.join(','), uniqueMtrBusRoutes.join(','), ctbTargetKey, language],
         queryFn: async () => {
-            const [kmbResults, mtrBusResults] = await Promise.all([
+            const [kmbResults, mtrBusResults, ctbResults] = await Promise.all([
                 Promise.all(
                     uniqueKmbStopIds.map(async (stopId) => {
                         try {
@@ -86,6 +107,16 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                         }
                     })
                 ),
+                Promise.all(
+                    ctbTargets.map(async ({ stopId, route, bound }) => {
+                        try {
+                            const res = await fetchCtbEta(stopId, route, bound, language);
+                            return { stopId, route, bound, etas: res.etas };
+                        } catch {
+                            return { stopId, route, bound, etas: [] as ETA[] };
+                        }
+                    })
+                ),
             ]);
             const map: Record<string, ETA[]> = {};
             for (const { stopId, etas } of kmbResults) {
@@ -103,9 +134,13 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                     map[key].push(eta);
                 }
             }
+            for (const { stopId, route, bound, etas } of ctbResults) {
+                const key = `CTB_${stopId}_${route.toUpperCase()}_${bound ?? ''}`;
+                map[key] = etas;
+            }
             return map;
         },
-        enabled: uniqueKmbStopIds.length > 0 || uniqueMtrBusRoutes.length > 0,
+        enabled: uniqueKmbStopIds.length > 0 || uniqueMtrBusRoutes.length > 0 || ctbTargets.length > 0,
         refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
         staleTime: QUERY_CONFIG.STALE_TIME,
     });
@@ -143,30 +178,33 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
             {/* Route rows */}
             {items.map((item, idx) => {
                 const isMtrBus = item.mode === 'BUS';
+                const isCtb = item.mode === 'CTB';
                 const dest = isTC ? item.destTc : formatEnglishTransitName(item.destEn);
                 const stopName = isTC ? item.stopNameTc : formatEnglishTransitName(item.stopNameEn);
                 const liveKey = isMtrBus
                     ? `BUS_${normalizeStopId(item.stopId)}_${item.route.toUpperCase()}`
-                    : `KMB_${item.stopId}_${item.route.toUpperCase()}`;
+                    : isCtb
+                        ? `CTB_${item.stopId}_${item.route.toUpperCase()}_${item.bound ?? ''}`
+                        : `KMB_${item.stopId}_${item.route.toUpperCase()}`;
                 const liveEtas = (etasByStopRoute?.[liveKey] ?? []).filter(
                     (e) => typeof e.ttiMinutes === 'number'
                 );
 
                 const badgeBg = isMtrBus
                     ? 'rgba(16,185,129,0.16)'
-                    : item.isJointKmbCtb
+                    : isCtb || item.isJointKmbCtb
                         ? 'rgba(234,179,8,0.16)'
                         : 'rgba(239,68,68,0.16)';
                 const badgeBorder = isMtrBus
                     ? 'rgba(16,185,129,0.4)'
-                    : item.isJointKmbCtb
+                    : isCtb || item.isJointKmbCtb
                         ? 'rgba(234,179,8,0.4)'
                         : 'rgba(239,68,68,0.35)';
                 const badgeColor = isMtrBus
-                    ? '#6ee7b7'
-                    : item.isJointKmbCtb
-                        ? '#fde047'
-                        : '#fca5a5';
+                    ? '#10b981'
+                    : isCtb || item.isJointKmbCtb
+                        ? '#eab308'
+                        : '#ef4444';
 
                 return (
                     <button
@@ -197,8 +235,8 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                             justifyContent: 'space-between',
                             gap: '0.65rem',
                             textAlign: 'left',
-                            color: 'white',
-                            borderBottom: idx === items.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.04)',
+                            color: 'var(--text-color)',
+                            borderBottom: idx === items.length - 1 ? 'none' : '1px solid var(--border-color)',
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>

@@ -23,6 +23,8 @@ function parseTimestamp(ts?: string | null): Date | null {
 
 /** Compact tuple in public/data/ctb/routes.json: [route, origEn, origTc, destEn, destTc] */
 export type RawCtbRouteTuple = [string, string, string, string, string];
+/** Compact tuple in public/data/ctb/stops.json: [nameEn, nameTc, lat, lng] */
+export type RawCtbStopTuple = [string, string, number, number];
 
 export interface CtbRoute {
     route: string;
@@ -49,6 +51,10 @@ export interface CtbEtaResult {
 
 let routesPromise: Promise<CtbRoute[]> | null = null;
 let cachedRoutes: CtbRoute[] | null = null;
+let stopsPromise: Promise<Record<string, CtbStop>> | null = null;
+let cachedStops: Record<string, CtbStop> | null = null;
+let routeStopsPromise: Promise<Record<string, string[]>> | null = null;
+let cachedRouteStops: Record<string, string[]> | null = null;
 const stopCache = new Map<string, CtbStop>();
 
 function catalogUrl(filename: string): string {
@@ -104,6 +110,50 @@ export function loadCtbRoutes(): Promise<CtbRoute[]> {
     return routesPromise;
 }
 
+/** Lazy-loads the synced Citybus stop catalog from public/data/ctb/stops.json. */
+export function loadCtbStops(): Promise<Record<string, CtbStop>> {
+    if (cachedStops) return Promise.resolve(cachedStops);
+    if (!stopsPromise) {
+        stopsPromise = fetch(catalogUrl('stops.json'))
+            .then(async (res) => {
+                if (!res.ok) throw new Error(`Failed to load Citybus stops: HTTP ${res.status}`);
+                const raw = (await res.json()) as Record<string, RawCtbStopTuple>;
+                const parsed: Record<string, CtbStop> = {};
+                for (const [id, [nameEn, nameTc, lat, lng]] of Object.entries(raw)) {
+                    const stop: CtbStop = { id, nameEn, nameTc, lat, lng };
+                    parsed[id] = stop;
+                    stopCache.set(id, stop);
+                }
+                cachedStops = parsed;
+                return parsed;
+            })
+            .catch((err) => {
+                stopsPromise = null;
+                throw err;
+            });
+    }
+    return stopsPromise;
+}
+
+/** Lazy-loads the synced Citybus route-stop index from public/data/ctb/route-stops.json. */
+export function loadCtbRouteStops(): Promise<Record<string, string[]>> {
+    if (cachedRouteStops) return Promise.resolve(cachedRouteStops);
+    if (!routeStopsPromise) {
+        routeStopsPromise = fetch(catalogUrl('route-stops.json'))
+            .then(async (res) => {
+                if (!res.ok) throw new Error(`Failed to load Citybus route-stops: HTTP ${res.status}`);
+                const data = (await res.json()) as Record<string, string[]>;
+                cachedRouteStops = data;
+                return data;
+            })
+            .catch((err) => {
+                routeStopsPromise = null;
+                throw err;
+            });
+    }
+    return routeStopsPromise;
+}
+
 async function fetchCtbStopMeta(stopId: string): Promise<CtbStop> {
     const cached = stopCache.get(stopId);
     if (cached) return cached;
@@ -129,10 +179,23 @@ async function fetchCtbStopMeta(stopId: string): Promise<CtbStop> {
 }
 
 /**
- * Fetches ordered stops for a Citybus route & direction (`O` = outbound, `I` = inbound),
- * resolving stop names in small concurrent batches with in-memory caching.
+ * Fetches ordered stops for a Citybus route & direction (`O` = outbound, `I` = inbound).
+ * Uses the static synced catalog when available for instant rendering, falling back to live API.
  */
 export async function fetchCtbRouteStops(route: string, bound: 'O' | 'I'): Promise<CtbStop[]> {
+    // Fast path: static synced catalog
+    try {
+        const [routeStops, stopsMap] = await Promise.all([loadCtbRouteStops(), loadCtbStops()]);
+        const ids = routeStops[`${route}_${bound}`];
+        if (ids && ids.length > 0) {
+            return ids.map(
+                (id) => stopsMap[id] ?? { id, nameEn: id, nameTc: id }
+            );
+        }
+    } catch {
+        // Fall through to live API
+    }
+
     const dirSlug = bound === 'O' ? 'outbound' : 'inbound';
     const url = `${API_ENDPOINTS.CTB}/route-stop/CTB/${encodeURIComponent(route)}/${dirSlug}`;
     const payload = await fetchJsonWithTimeout<{
@@ -245,5 +308,9 @@ export async function fetchCtbEta(
 export function resetCtbCatalogCache(): void {
     routesPromise = null;
     cachedRoutes = null;
+    stopsPromise = null;
+    cachedStops = null;
+    routeStopsPromise = null;
+    cachedRouteStops = null;
     stopCache.clear();
 }

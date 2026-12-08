@@ -23,13 +23,17 @@ function parseTimestamp(ts?: string | null): Date | null {
 
 export type GmbRegion = 'HKI' | 'KLN' | 'NT';
 
-/** Compact tuple in public/data/gmb/routes.json: [region, routeCode] */
-export type RawGmbRouteTuple = [GmbRegion, string];
+/** Compact tuple in public/data/gmb/routes.json: [region, routeCode, origEn?, origTc?, destEn?, destTc?] */
+export type RawGmbRouteTuple = [GmbRegion, string, string?, string?, string?, string?];
 
 export interface GmbRouteIndexItem {
     region: GmbRegion;
     routeCode: string;
     key: string; // `${region}_${routeCode}`
+    origEn?: string;
+    origTc?: string;
+    destEn?: string;
+    destTc?: string;
 }
 
 export interface GmbDirection {
@@ -100,11 +104,17 @@ export function loadGmbRoutes(): Promise<GmbRouteIndexItem[]> {
             .then(async (res) => {
                 if (!res.ok) throw new Error(`Failed to load GMB catalog: HTTP ${res.status}`);
                 const tuples = (await res.json()) as RawGmbRouteTuple[];
-                const parsed: GmbRouteIndexItem[] = tuples.map(([region, routeCode]) => ({
-                    region,
-                    routeCode,
-                    key: `${region}_${routeCode}`,
-                }));
+                const parsed: GmbRouteIndexItem[] = tuples.map(
+                    ([region, routeCode, origEn, origTc, destEn, destTc]) => ({
+                        region,
+                        routeCode,
+                        key: `${region}_${routeCode}`,
+                        origEn: origEn || undefined,
+                        origTc: origTc || undefined,
+                        destEn: destEn || undefined,
+                        destTc: destTc || undefined,
+                    })
+                );
                 cachedRoutes = parsed;
                 return parsed;
             })

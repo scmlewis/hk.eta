@@ -6,14 +6,20 @@ import {
     type KmbRoute,
     type KmbStop,
 } from './kmbCatalog';
-import { loadCtbRoutes } from './ctbApi';
+import {
+    loadCtbRoutes,
+    loadCtbStops,
+    loadCtbRouteStops,
+    type CtbRoute,
+    type CtbStop,
+} from './ctbApi';
 import { buildJointKmbCtbRouteSet } from './jointBusEta';
 import { getMtrBusDirections } from './mtrBusRoute';
 import { BUS_GROUPS } from '../constants/transportData';
 import { haversineDistanceKm } from '../utils/geolocation';
 
 export interface NearbyBusRouteItem {
-    mode: 'KMB' | 'BUS';
+    mode: 'KMB' | 'CTB' | 'BUS';
     route: string;
     bound?: KmbBound;
     serviceType?: string;
@@ -33,6 +39,7 @@ export interface NearbyBusRouteItem {
 }
 
 let stopToRoutesIndex: Map<string, KmbRoute[]> | null = null;
+let ctbStopToRoutesIndex: Map<string, Array<{ route: CtbRoute; bound: KmbBound }>> | null = null;
 
 /** Pure helper to build a reverse index from stopId → serving KmbRoute[]. */
 export function buildStopToRoutesIndex(
@@ -237,25 +244,161 @@ export function findNearbyMtrBusRoutes(
     return primary.length > 0 ? primary : scan(fallbackRadius);
 }
 
-/** Loads KMB & CTB catalogs on demand and returns unified nearby KMB + MTR Bus routes. */
-export async function findNearbyBusRoutes(
-    userLat: number,
-    userLng: number
-): Promise<NearbyBusRouteItem[]> {
-    const [kmb, mtrBus] = await Promise.all([
-        findNearbyKmbRoutes(userLat, userLng).catch(() => [] as NearbyBusRouteItem[]),
-        Promise.resolve(findNearbyMtrBusRoutes(userLat, userLng)),
-    ]);
+/** Pure helper to build a reverse index from CTB stopId → serving { route, bound }[]. */
+export function buildCtbStopToRoutesIndex(
+    routes: CtbRoute[],
+    routeStops: Record<string, string[]>
+): Map<string, Array<{ route: CtbRoute; bound: KmbBound }>> {
+    const routeByNo = new Map<string, CtbRoute>();
+    for (const r of routes) {
+        routeByNo.set(r.route, r);
+    }
 
-    return [...kmb, ...mtrBus]
+    const index = new Map<string, Array<{ route: CtbRoute; bound: KmbBound }>>();
+    for (const [key, stopIds] of Object.entries(routeStops)) {
+        const sepIdx = key.lastIndexOf('_');
+        if (sepIdx <= 0) continue;
+        const routeNo = key.slice(0, sepIdx);
+        const bound = key.slice(sepIdx + 1) as KmbBound;
+        if (bound !== 'O' && bound !== 'I') continue;
+        const routeObj = routeByNo.get(routeNo);
+        if (!routeObj) continue;
+
+        for (const stopId of stopIds) {
+            let list = index.get(stopId);
+            if (!list) {
+                list = [];
+                index.set(stopId, list);
+            }
+            list.push({ route: routeObj, bound });
+        }
+    }
+    return index;
+}
+
+/** Pure helper that finds nearby deduplicated Citybus routes, skipping joint KMB·CTB routes already covered by KMB. */
+export function computeNearbyCtbRoutes(
+    userLat: number,
+    userLng: number,
+    stopsMap: Record<string, CtbStop>,
+    index: Map<string, Array<{ route: CtbRoute; bound: KmbBound }>>,
+    excludeJointSet?: Set<string>,
+    options?: { primaryRadiusKm?: number; fallbackRadiusKm?: number; maxRoutes?: number }
+): NearbyBusRouteItem[] {
+    const primaryRadius = options?.primaryRadiusKm ?? 0.5;
+    const fallbackRadius = options?.fallbackRadiusKm ?? 1.5;
+    const maxRoutes = options?.maxRoutes ?? 20;
+
+    const findWithin = (radiusKm: number): Array<{ stop: CtbStop; lat: number; lng: number; distKm: number }> => {
+        const latDelta = radiusKm / 111 + 0.005;
+        const lngDelta = radiusKm / 100 + 0.005;
+        const hits: Array<{ stop: CtbStop; lat: number; lng: number; distKm: number }> = [];
+        for (const stop of Object.values(stopsMap)) {
+            if (typeof stop.lat !== 'number' || typeof stop.lng !== 'number') continue;
+            if (
+                Math.abs(stop.lat - userLat) > latDelta ||
+                Math.abs(stop.lng - userLng) > lngDelta
+            ) {
+                continue;
+            }
+            const distKm = haversineDistanceKm(userLat, userLng, stop.lat, stop.lng);
+            if (distKm <= radiusKm) {
+                hits.push({ stop, lat: stop.lat, lng: stop.lng, distKm });
+            }
+        }
+        hits.sort((a, b) => a.distKm - b.distKm);
+        return hits;
+    };
+
+    let nearbyStops = findWithin(primaryRadius);
+    if (nearbyStops.length === 0) {
+        nearbyStops = findWithin(fallbackRadius);
+    }
+
+    const bestByRouteDir = new Map<string, NearbyBusRouteItem>();
+
+    for (const { stop, lat, lng, distKm } of nearbyStops) {
+        const serving = index.get(stop.id);
+        if (!serving) continue;
+
+        for (const { route: r, bound } of serving) {
+            if (excludeJointSet?.has(r.route.toUpperCase())) continue;
+            const dirKey = `${r.route}_${bound}`;
+            if (bestByRouteDir.has(dirKey)) continue;
+
+            const isInbound = bound === 'I';
+            bestByRouteDir.set(dirKey, {
+                mode: 'CTB',
+                route: r.route,
+                bound,
+                origEn: isInbound ? r.destEn : r.origEn,
+                origTc: isInbound ? r.destTc : r.origTc,
+                destEn: isInbound ? r.origEn : r.destEn,
+                destTc: isInbound ? r.origTc : r.destTc,
+                stopId: stop.id,
+                stopNameEn: stop.nameEn,
+                stopNameTc: stop.nameTc,
+                lat,
+                lng,
+                distanceKm: distKm,
+                isJointKmbCtb: false,
+            });
+        }
+    }
+
+    return Array.from(bestByRouteDir.values())
         .sort((a, b) => {
             const distDiff = Math.round(a.distanceKm * 20) - Math.round(b.distanceKm * 20);
             if (distDiff !== 0) return distDiff;
             return a.route.localeCompare(b.route, undefined, { numeric: true, sensitivity: 'base' });
         })
-        .slice(0, 30);
+        .slice(0, maxRoutes);
+}
+
+/** Loads KMB & CTB catalogs on demand and returns unified nearby KMB + Citybus + MTR Bus routes. */
+export async function findNearbyBusRoutes(
+    userLat: number,
+    userLng: number
+): Promise<NearbyBusRouteItem[]> {
+    const [kmbRoutes, kmbStops, kmbRouteStops, ctbRoutes, ctbStops, ctbRouteStops] = await Promise.all([
+        loadKmbRoutes().catch(() => [] as KmbRoute[]),
+        loadKmbStops().catch(() => ({} as Record<string, KmbStop>)),
+        loadKmbRouteStops().catch(() => ({} as Record<string, string[]>)),
+        loadCtbRoutes().catch(() => [] as CtbRoute[]),
+        loadCtbStops().catch(() => ({} as Record<string, CtbStop>)),
+        loadCtbRouteStops().catch(() => ({} as Record<string, string[]>)),
+    ]);
+
+    const jointSet = buildJointKmbCtbRouteSet(kmbRoutes, ctbRoutes);
+
+    let kmb: NearbyBusRouteItem[] = [];
+    if (kmbRoutes.length > 0 && Object.keys(kmbStops).length > 0) {
+        if (!stopToRoutesIndex) {
+            stopToRoutesIndex = buildStopToRoutesIndex(kmbRoutes, kmbRouteStops);
+        }
+        kmb = computeNearbyKmbRoutes(userLat, userLng, kmbStops, stopToRoutesIndex, jointSet);
+    }
+
+    let ctb: NearbyBusRouteItem[] = [];
+    if (ctbRoutes.length > 0 && Object.keys(ctbStops).length > 0) {
+        if (!ctbStopToRoutesIndex) {
+            ctbStopToRoutesIndex = buildCtbStopToRoutesIndex(ctbRoutes, ctbRouteStops);
+        }
+        ctb = computeNearbyCtbRoutes(userLat, userLng, ctbStops, ctbStopToRoutesIndex, jointSet);
+    }
+
+    const mtrBus = findNearbyMtrBusRoutes(userLat, userLng);
+
+    return [...kmb, ...ctb, ...mtrBus]
+        .sort((a, b) => {
+            const distDiff = Math.round(a.distanceKm * 20) - Math.round(b.distanceKm * 20);
+            if (distDiff !== 0) return distDiff;
+            return a.route.localeCompare(b.route, undefined, { numeric: true, sensitivity: 'base' });
+        })
+        .slice(0, 35);
 }
 
 export function resetNearbyBusIndex(): void {
     stopToRoutesIndex = null;
+    ctbStopToRoutesIndex = null;
 }

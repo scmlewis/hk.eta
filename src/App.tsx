@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import Header from './components/Header';
 import BottomNav from './components/Tabs';
@@ -8,9 +8,11 @@ import NearbyView from './components/NearbyView';
 import About from './components/About';
 import FloatingGeoButton from './components/FloatingGeoButton';
 import NearbyStationsSheet from './components/NearbyStationsSheet';
+import RouteKeypad from './components/RouteKeypad';
 import SEO from './components/SEO';
 import { TAB_SEO } from './config/seo';
 import { useAppStore } from './store/useAppStore';
+import { buildDeepLinkQuery, resolveDeepLink } from './utils/deepLink';
 import './App.css';
 
 const FONT_SIZE_MAP: Record<string, string> = {
@@ -20,11 +22,83 @@ const FONT_SIZE_MAP: Record<string, string> = {
 };
 
 function App() {
-  const { currentTab, activeModeFilter, selectedStation, selectedBusRoute, fontSize, language } = useAppStore();
+  const {
+    currentTab,
+    activeModeFilter,
+    selectedStation,
+    selectedBusRoute,
+    setSelectedStation,
+    setSelectedBusRoute,
+    isKeypadOpen,
+    fontSize,
+    theme,
+    language,
+  } = useAppStore();
+
+  const deepLinkInitializedRef = useRef(false);
+
+  // Hydrate initial view from URL query parameters (?mtr=..., ?lrt=..., ?bus=...)
+  useEffect(() => {
+    const search = window.location.search;
+    if (!search || search === '?') {
+      deepLinkInitializedRef.current = true;
+      return;
+    }
+    let cancelled = false;
+    resolveDeepLink(search)
+      .then((target) => {
+        if (cancelled) return;
+        if (target?.station) {
+          setSelectedStation(target.station);
+        } else if (target?.busRoute) {
+          setSelectedBusRoute(target.busRoute);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) deepLinkInitializedRef.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setSelectedStation, setSelectedBusRoute]);
+
+  // Keep URL query parameters cleanly in sync for sharing & bookmarking
+  useEffect(() => {
+    if (!deepLinkInitializedRef.current) return;
+    const nextQuery = buildDeepLinkQuery({ selectedStation, selectedBusRoute });
+    const nextUrl = `${window.location.pathname}${nextQuery}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      try {
+        window.history.replaceState(null, '', nextUrl);
+      } catch {
+        // ignore history API errors in restricted environments
+      }
+    }
+  }, [selectedStation, selectedBusRoute]);
 
   useEffect(() => {
     document.documentElement.style.fontSize = FONT_SIZE_MAP[fontSize] ?? FONT_SIZE_MAP.default;
   }, [fontSize]);
+
+  useEffect(() => {
+    const applyTheme = () => {
+      if (theme === 'auto') {
+        const prefersLight =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: light)').matches;
+        document.documentElement.dataset.theme = prefersLight ? 'light' : 'dark';
+      } else {
+        document.documentElement.dataset.theme = theme;
+      }
+    };
+    applyTheme();
+    if (theme === 'auto' && typeof window.matchMedia === 'function') {
+      const mq = window.matchMedia('(prefers-color-scheme: light)');
+      mq.addEventListener?.('change', applyTheme);
+      return () => mq.removeEventListener?.('change', applyTheme);
+    }
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.lang = language === 'TC' ? 'zh-Hant' : 'en';
@@ -49,9 +123,10 @@ function App() {
     <HelmetProvider>
       <SEO title={tabSeo[langKey].title.replace(/ \| HK\.ETA$/, '')} description={tabSeo[langKey].description} />
       <Header />
-      <main className="content">
+      <main className="content" style={isKeypadOpen && !selectedStation && !selectedBusRoute ? { paddingBottom: '21rem' } : undefined}>
         {renderContent()}
       </main>
+      {isKeypadOpen && !selectedStation && !selectedBusRoute && currentTab === 'TRANSIT' && <RouteKeypad />}
       <FloatingGeoButton />
       <NearbyStationsSheet />
       <BottomNav />

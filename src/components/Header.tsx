@@ -1,17 +1,12 @@
-import { useState } from 'react';
 import { Search, ChevronLeft, X, Grid3X3 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import HkEtaIcon from './icons/HkEtaIcon';
-import RouteKeypad from './RouteKeypad';
 
 export default function Header() {
-    const { language, setLanguage, currentTab, activeModeFilter, setSearchQuery, searchQuery, selectedStation, setSelectedStation, selectedBusRoute, setSelectedBusRoute } = useAppStore();
+    const { language, setLanguage, currentTab, activeModeFilter, setSearchQuery, searchQuery, isKeypadOpen, setIsKeypadOpen, selectedStation, setSelectedStation, selectedBusRoute, setSelectedBusRoute } = useAppStore();
     const isTC = language === 'TC';
     const isDetailView = Boolean(selectedStation || selectedBusRoute);
-    const keypadContextKey = `${currentTab}:${activeModeFilter}`;
-    const [keypadOpenFor, setKeypadOpenFor] = useState<string | null>(null);
-    const showKeypad = keypadOpenFor === keypadContextKey;
     const supportsKeypad = currentTab === 'TRANSIT' && activeModeFilter !== 'MTR' && activeModeFilter !== 'LRT';
 
     const getHeaderSubtitle = (): string => {
@@ -67,7 +62,7 @@ export default function Header() {
                                 if (selectedStation) setSelectedStation(null);
                                 else if (selectedBusRoute) setSelectedBusRoute(null);
                             }}
-                            style={{ background: 'rgba(255,255,255,0.08)', border: 'none', padding: '0.45rem 0.8rem 0.45rem 0.6rem', borderRadius: '13px', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'white', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600 }}
+                            style={{ background: 'var(--surface-card)', border: '1px solid var(--border-color)', padding: '0.45rem 0.8rem 0.45rem 0.6rem', borderRadius: '13px', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-color)', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600 }}
                         >
                             <ChevronLeft size={20} />
                             <span>{isTC ? '返回' : 'Back'}</span>
@@ -91,7 +86,7 @@ export default function Header() {
                         type="button"
                         aria-label={isTC ? 'Switch to English' : '切換到繁體中文'}
                         onClick={() => setLanguage(language === 'EN' ? 'TC' : 'EN')}
-                        style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', height: '38px', minWidth: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
+                        style={{ background: 'var(--surface-card)', border: '1px solid var(--border-color)', borderRadius: '12px', height: '38px', minWidth: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-color)', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
                     >
                         {isTC ? '繁' : 'EN'}
                     </button>
@@ -109,7 +104,7 @@ export default function Header() {
                                 placeholder={placeholder}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                style={{ width: '100%', padding: searchQuery ? '0.45rem 2.2rem 0.45rem 2.22rem' : '0.45rem 0.75rem 0.45rem 2.22rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'white', fontSize: '0.9rem' }}
+                                style={{ width: '100%', padding: searchQuery ? '0.45rem 2.2rem 0.45rem 2.22rem' : '0.45rem 0.75rem 0.45rem 2.22rem', borderRadius: '12px', border: '1px solid var(--border-color)', background: 'var(--surface-card)', color: 'var(--text-color)', fontSize: '0.9rem' }}
                             />
                             {searchQuery && (
                                 <button
@@ -126,15 +121,15 @@ export default function Header() {
                             <button
                                 type="button"
                                 aria-label={isTC ? '開啟路線數字鍵盤' : 'Toggle route keypad'}
-                                aria-pressed={showKeypad}
-                                onClick={() => setKeypadOpenFor(showKeypad ? null : keypadContextKey)}
+                                aria-pressed={isKeypadOpen}
+                                onClick={() => setIsKeypadOpen(!isKeypadOpen)}
                                 style={{
                                     height: '36px',
                                     width: '36px',
                                     borderRadius: '10px',
-                                    border: `1px solid ${showKeypad ? 'var(--primary-color)' : 'rgba(255,255,255,0.1)'}`,
-                                    background: showKeypad ? 'rgba(59,130,246,0.2)' : 'rgba(255,255,255,0.05)',
-                                    color: showKeypad ? '#93c5fd' : 'var(--text-muted)',
+                                    border: `1px solid ${isKeypadOpen ? 'var(--primary-color)' : 'var(--border-color)'}`,
+                                    background: isKeypadOpen ? 'rgba(59,130,246,0.2)' : 'var(--surface-card)',
+                                    color: isKeypadOpen ? 'var(--primary-color)' : 'var(--text-muted)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -145,9 +140,6 @@ export default function Header() {
                             </button>
                         )}
                     </div>
-                    {supportsKeypad && showKeypad && (
-                        <RouteKeypad value={searchQuery} onChange={setSearchQuery} isTC={isTC} />
-                    )}
                 </>
             )}
         </header>

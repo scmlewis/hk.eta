@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, ChevronDown, ChevronUp, Loader2, LocateFixed, RotateCw, Star } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Loader2, LocateFixed, RotateCw, Share2, Star } from 'lucide-react';
 import { useAppStore, getStationFavoriteKey, type ActiveBusRoute } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import { QUERY_CONFIG } from '../constants/config';
@@ -266,7 +266,28 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const [nearestInfo, setNearestInfo] = useState<{ stopId: string; distKm: number } | null>(null);
     const [isLocatingStop, setIsLocatingStop] = useState(false);
     const [locError, setLocError] = useState<string | null>(null);
+    const [copiedLink, setCopiedLink] = useState(false);
     const stopRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+    const handleShareRoute = async () => {
+        const shareUrl = window.location.href;
+        const shareTitle = `HK.ETA · ${route.route}${destLabel ? (isTC ? ` 往 ${destLabel}` : ` To ${destLabel}`) : ''}`;
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            try {
+                await navigator.share({ title: shareTitle, url: shareUrl });
+                return;
+            } catch {
+                // user cancelled or share unavailable — fall back to clipboard
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(shareUrl);
+            setCopiedLink(true);
+            setTimeout(() => setCopiedLink(false), 1800);
+        } catch {
+            // ignore clipboard errors
+        }
+    };
 
     // Reset expanded stops when route/direction changes
     useEffect(() => {
@@ -502,7 +523,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                 borderRadius: '10px',
                                 background: 'rgba(255,255,255,0.06)',
                                 border: `1.5px solid ${op.color}`,
-                                color: 'white',
+                                color: 'var(--text-color)',
                                 fontWeight: 800,
                                 fontSize: '1.1rem',
                                 textAlign: 'center',
@@ -559,6 +580,16 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                 <ArrowLeftRight size={16} />
                             </button>
                         )}
+                        <button
+                            type="button"
+                            aria-label={isTC ? '分享路線連結' : 'Share route link'}
+                            title={isTC ? '分享路線連結' : 'Share route link'}
+                            onClick={handleShareRoute}
+                            className="refresh-btn"
+                            style={{ width: '36px', height: '36px', color: copiedLink ? '#10b981' : 'var(--text-muted)' }}
+                        >
+                            {copiedLink ? <Check size={16} /> : <Share2 size={15} />}
+                        </button>
                     </div>
                 </div>
 

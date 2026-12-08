@@ -9,6 +9,23 @@ export type ModeFilter = 'ALL' | 'BUS_ALL' | TransportMode;
 
 export type FontSize = 'small' | 'default' | 'large';
 
+export type ThemeMode = 'dark' | 'light' | 'auto';
+
+export type FavGroup = 'ALL' | 'MORNING' | 'HOME';
+
+export interface RecentItem {
+    id: string;
+    kind: 'station' | 'busRoute';
+    labelEn: string;
+    labelTc: string;
+    sublabelEn?: string;
+    sublabelTc?: string;
+    mode: TransportMode;
+    station?: Station;
+    busRoute?: ActiveBusRoute;
+    timestamp: number;
+}
+
 export interface ActiveBusRoute {
     mode: 'KMB' | 'CTB' | 'GMB' | 'NLB' | 'BUS';
     route: string;
@@ -108,12 +125,16 @@ interface AppState {
     activeModeFilter: ModeFilter;
     language: 'EN' | 'TC';
     fontSize: FontSize;
+    theme: ThemeMode;
     searchQuery: string;
     selectedStation: Station | null;
     selectedBusRoute: ActiveBusRoute | null;
     returnAnchorGroupKey: string | null;
     favoriteStations: Station[];
-    // Geolocation state (not persisted)
+    favoriteGroups: Record<string, Exclude<FavGroup, 'ALL'>>;
+    recentItems: RecentItem[];
+    // Ephemeral UI & Geolocation state (not persisted)
+    isKeypadOpen: boolean;
     nearbyStations: NearbyStationGroups | null;
     isLocating: boolean;
     locationError: string | null;
@@ -122,11 +143,16 @@ interface AppState {
     setModeFilter: (mode: ModeFilter) => void;
     setLanguage: (lang: 'EN' | 'TC') => void;
     setFontSize: (size: FontSize) => void;
+    setTheme: (theme: ThemeMode) => void;
     setSearchQuery: (query: string) => void;
+    setIsKeypadOpen: (open: boolean) => void;
     setSelectedStation: (station: Station | null) => void;
     setSelectedBusRoute: (route: ActiveBusRoute | null) => void;
     setReturnAnchorGroupKey: (groupKey: string | null) => void;
     toggleFavorite: (station: Station) => void;
+    setFavoriteGroup: (station: Station, group: Exclude<FavGroup, 'ALL'> | null) => void;
+    addRecentItem: (item: Omit<RecentItem, 'timestamp'>) => void;
+    clearRecentItems: () => void;
     setNearbyStations: (stations: NearbyStationGroups | null) => void;
     setIsLocating: (locating: boolean) => void;
     setLocationError: (error: string | null) => void;
@@ -153,11 +179,15 @@ export const useAppStore = create<AppState>()(
             activeModeFilter: 'MTR',
             language: 'EN',
             fontSize: 'default',
+            theme: 'dark',
             searchQuery: '',
             selectedStation: null,
             selectedBusRoute: null,
             returnAnchorGroupKey: null,
             favoriteStations: [],
+            favoriteGroups: {},
+            recentItems: [],
+            isKeypadOpen: false,
             nearbyStations: null,
             isLocating: false,
             locationError: null,
@@ -167,6 +197,7 @@ export const useAppStore = create<AppState>()(
                 searchQuery: '',
                 selectedStation: null,
                 selectedBusRoute: null,
+                isKeypadOpen: false,
                 returnAnchorGroupKey: null,
                 nearbyStations: tab === 'NEARBY' ? state.nearbyStations : null,
                 locationError: null,
@@ -175,26 +206,88 @@ export const useAppStore = create<AppState>()(
                 activeModeFilter: mode,
                 selectedStation: null,
                 selectedBusRoute: null,
+                isKeypadOpen: false,
                 returnAnchorGroupKey: null,
             }),
             setLanguage: (lang) => set({ language: lang }),
             setFontSize: (size) => set({ fontSize: size }),
+            setTheme: (theme) => set({ theme }),
             setSearchQuery: (query) => set({ searchQuery: query }),
-            setSelectedStation: (station) => set({ selectedStation: station }),
-            setSelectedBusRoute: (route) => set({ selectedBusRoute: route }),
+            setIsKeypadOpen: (open) => set({ isKeypadOpen: open }),
+            setSelectedStation: (station) => set((state) => {
+                if (!station) {
+                    return { selectedStation: null };
+                }
+                const recentId = `sta:${getStationFavoriteKey(station)}`;
+                const entry: RecentItem = {
+                    id: recentId,
+                    kind: 'station',
+                    labelEn: station.name,
+                    labelTc: station.nameTc || station.name,
+                    sublabelEn: station.line,
+                    sublabelTc: station.line,
+                    mode: station.mode,
+                    station,
+                    timestamp: Date.now(),
+                };
+                return {
+                    selectedStation: station,
+                    isKeypadOpen: false,
+                    recentItems: [entry, ...state.recentItems.filter((r) => r.id !== recentId)].slice(0, 6),
+                };
+            }),
+            setSelectedBusRoute: (route) => set((state) => {
+                if (!route) {
+                    return { selectedBusRoute: null };
+                }
+                const recentId = `bus:${route.mode}:${route.route}:${route.bound ?? route.mtrBusDir ?? route.gmbRegion ?? route.nlbRouteId ?? ''}`;
+                const entry: RecentItem = {
+                    id: recentId,
+                    kind: 'busRoute',
+                    labelEn: route.route,
+                    labelTc: route.route,
+                    sublabelEn: route.destEn,
+                    sublabelTc: route.destTc,
+                    mode: route.mode,
+                    busRoute: { ...route, initialStopId: undefined },
+                    timestamp: Date.now(),
+                };
+                return {
+                    selectedBusRoute: route,
+                    isKeypadOpen: false,
+                    recentItems: [entry, ...state.recentItems.filter((r) => r.id !== recentId)].slice(0, 6),
+                };
+            }),
             setReturnAnchorGroupKey: (groupKey) => set({ returnAnchorGroupKey: groupKey }),
             toggleFavorite: (station) => set((state) => {
                 const targetKey = getStationFavoriteKey(station);
                 const isFavorite = state.favoriteStations.some(s => getStationFavoriteKey(s) === targetKey);
                 if (isFavorite) {
+                    const nextGroups = { ...state.favoriteGroups };
+                    delete nextGroups[targetKey];
                     return {
-                        favoriteStations: state.favoriteStations.filter(s => getStationFavoriteKey(s) !== targetKey)
+                        favoriteStations: state.favoriteStations.filter(s => getStationFavoriteKey(s) !== targetKey),
+                        favoriteGroups: nextGroups,
                     };
                 }
                 return {
                     favoriteStations: [...state.favoriteStations, station]
                 };
             }),
+            setFavoriteGroup: (station, group) => set((state) => {
+                const key = getStationFavoriteKey(station);
+                const nextGroups = { ...state.favoriteGroups };
+                if (!group) delete nextGroups[key];
+                else nextGroups[key] = group;
+                return { favoriteGroups: nextGroups };
+            }),
+            addRecentItem: (item) => set((state) => {
+                const filtered = state.recentItems.filter((r) => r.id !== item.id);
+                return {
+                    recentItems: [{ ...item, timestamp: Date.now() }, ...filtered].slice(0, 6),
+                };
+            }),
+            clearRecentItems: () => set({ recentItems: [] }),
             setNearbyStations: (stations) => set({ nearbyStations: stations, isLocating: false, locationError: null }),
             setIsLocating: (locating) => set({ isLocating: locating, locationError: null }),
             setLocationError: (error) => set({ locationError: error, isLocating: false }),
@@ -211,7 +304,10 @@ export const useAppStore = create<AppState>()(
                 activeModeFilter: state.activeModeFilter,
                 language: state.language,
                 fontSize: state.fontSize,
+                theme: state.theme,
                 favoriteStations: state.favoriteStations,
+                favoriteGroups: state.favoriteGroups,
+                recentItems: state.recentItems,
                 selectedStation: state.selectedStation,
             }),
         }

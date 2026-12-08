@@ -64,7 +64,15 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                 exact.push(r);
             } else if (codeLower.startsWith(q)) {
                 prefix.push(r);
-            } else if (codeLower.includes(q) || regionEn.includes(q) || regionTc.includes(searchQuery.trim())) {
+            } else if (
+                codeLower.includes(q) ||
+                regionEn.includes(q) ||
+                regionTc.includes(searchQuery.trim()) ||
+                (r.origEn?.toLowerCase().includes(q) ?? false) ||
+                (r.destEn?.toLowerCase().includes(q) ?? false) ||
+                (r.origTc?.includes(searchQuery.trim()) ?? false) ||
+                (r.destTc?.includes(searchQuery.trim()) ?? false)
+            ) {
                 other.push(r);
             }
         }
@@ -240,11 +248,13 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                         {item.routeCode}
                                     </span>
                                     <div style={{ minWidth: 0, flex: 1 }}>
-                                        <div style={{ fontSize: '0.92rem', fontWeight: 700 }}>
-                                            {isTC ? `${regLabel}專線小巴 ${item.routeCode}` : `${regLabel} GMB ${item.routeCode}`}
+                                        <div style={{ fontSize: '0.92rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            {(isTC ? item.origTc : item.origEn) && (isTC ? item.destTc : item.destEn)
+                                                ? `${isTC ? item.origTc : item.origEn} ↔ ${isTC ? item.destTc : item.destEn}`
+                                                : (isTC ? `${regLabel}專線小巴 ${item.routeCode}` : `${regLabel} GMB ${item.routeCode}`)}
                                         </div>
-                                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                                            {isTC ? '點擊查看方向及車站' : 'Tap to view directions & stops'}
+                                        <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                                            {regLabel} · {isTC ? '點擊選擇方向' : 'Tap to choose direction'}
                                         </div>
                                     </div>
                                 </div>

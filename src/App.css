@@ -1,8 +1,13 @@
 :root {
   --primary-color: #3b82f6;
+  --primary: #3b82f6;
   --bg-color: #0b0f1a;
   --app-header-height: 56px;
   --surface-card: rgba(255, 255, 255, 0.04);
+  --card-bg: rgba(255, 255, 255, 0.04);
+  --header-bg: rgba(11, 15, 26, 0.84);
+  --nav-bg: rgba(15, 23, 42, 0.92);
+  --keypad-key-bg: rgba(255, 255, 255, 0.08);
   --text-color: #f1f5f9;
   --text-muted: #94a3b8;
   --border-color: rgba(255, 255, 255, 0.08);
@@ -13,6 +18,76 @@
   --ctb-color: #eab308;
   --gmb-color: #22c55e;
   --nlb-color: #06b6d4;
+}
+
+[data-theme="light"] {
+  --bg-color: #f1f5f9;
+  --surface-card: #ffffff;
+  --card-bg: #ffffff;
+  --header-bg: rgba(248, 250, 252, 0.9);
+  --nav-bg: rgba(255, 255, 255, 0.95);
+  --keypad-key-bg: #f1f5f9;
+  --text-color: #0f172a;
+  --text-muted: #475569;
+  --border-color: rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] .app-header {
+  background: var(--header-bg);
+}
+
+[data-theme="light"] .bottom-nav {
+  background: var(--nav-bg);
+  border-color: var(--border-color);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .nav-btn.active {
+  color: var(--primary-color);
+  background: rgba(59, 130, 246, 0.1);
+}
+
+[data-theme="light"] .glass-card {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="light"] .filter-pill {
+  background: #ffffff;
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+
+[data-theme="light"] .filter-pill.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+[data-theme="light"] .refresh-btn {
+  background: #ffffff;
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+
+[data-theme="light"] .station-row:active {
+  background: rgba(15, 23, 42, 0.05) !important;
+}
+
+[data-theme="light"] .shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.05) 25%,
+    rgba(15, 23, 42, 0.12) 37%,
+    rgba(15, 23, 42, 0.05) 63%
+  );
+  background-size: 936px 100%;
+}
+
+/* Keep legacy inline dark-mode white text readable in Light Mode */
+[data-theme="light"] .station-row,
+[data-theme="light"] .glass-card button,
+[data-theme="light"] .app-header input {
+  color: var(--text-color);
 }
 
 * {
@@ -36,7 +111,7 @@ body {
 .app-header {
   position: sticky;
   top: 0;
-  background: rgba(11, 15, 26, 0.81);
+  background: var(--header-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   z-index: 500;
@@ -57,7 +132,7 @@ body {
 /* Bottom Nav - Floating Capsule */
 .bottom-nav {
   display: flex;
-  background: rgba(15, 23, 42, 0.85);
+  background: var(--nav-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   padding: 0.5rem;

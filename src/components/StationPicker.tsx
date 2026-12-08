@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, RotateCw, Search, MapPin, Star } from 'lucide-r
 import { MTR_LINE_GROUPS, LRT_GROUPS, BUS_GROUPS } from '../constants/transportData';
 import { BUS_STOP_NAMES } from '../constants/busStopNames';
 import type { StationOption, TransportGroup } from '../constants/transportData';
-import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
+import { useAppStore, getStationFavoriteKey, type FavGroup } from '../store/useAppStore';
 import { useMTRLineStatus, type LineStatus } from '../hooks/useMTRLineStatus';
 import EtaDisplay from './EtaDisplay';
 import FavoriteEtaCard from './FavoriteEtaCard';
@@ -14,6 +14,7 @@ import GmbBrowser from './GmbBrowser';
 import NlbBrowser from './NlbBrowser';
 import SEO from './SEO';
 import NearbyStations from './NearbyStations';
+import RecentStrip from './RecentStrip';
 import { fetchRouteStops, getStopName, collapseConsecutiveSameName, isCircularRoute } from '../services/busStops';
 import { scrollToElement, scrollToTop, setHeaderHeightVar } from '../utils/scroll';
 import { findInterchangeLines } from '../utils/interchange';
@@ -139,7 +140,8 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 }
 
 export default function StationList({ currentTab }: { currentTab: string }) {
-    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, toggleFavorite } = useAppStore();
+    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, favoriteGroups, toggleFavorite } = useAppStore();
+    const [favGroupFilter, setFavGroupFilter] = useState<FavGroup>('ALL');
     const effectiveMode: 'ALL' | 'BUS_ALL' | TransportMode =
         currentTab === 'TRANSIT'
             ? activeModeFilter
@@ -674,21 +676,47 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         );
     }
 
-    // FAV tab: show only favorited stations grouped by mode
+    // FAV tab: show only favorited stations grouped by mode with commute group filter
     if (currentTab === 'FAV') {
+        const filteredFavs = favGroupFilter === 'ALL'
+            ? favoriteStations
+            : favoriteStations.filter(s => favoriteGroups?.[getStationFavoriteKey(s)] === favGroupFilter);
+
         const grouped: Record<TransportMode, Station[]> = {
-            MTR: favoriteStations.filter(s => s.mode === 'MTR'),
-            LRT: favoriteStations.filter(s => s.mode === 'LRT'),
-            BUS: favoriteStations.filter(s => s.mode === 'BUS'),
-            KMB: favoriteStations.filter(s => s.mode === 'KMB'),
-            CTB: favoriteStations.filter(s => s.mode === 'CTB'),
-            GMB: favoriteStations.filter(s => s.mode === 'GMB'),
-            NLB: favoriteStations.filter(s => s.mode === 'NLB'),
+            MTR: filteredFavs.filter(s => s.mode === 'MTR'),
+            LRT: filteredFavs.filter(s => s.mode === 'LRT'),
+            BUS: filteredFavs.filter(s => s.mode === 'BUS'),
+            KMB: filteredFavs.filter(s => s.mode === 'KMB'),
+            CTB: filteredFavs.filter(s => s.mode === 'CTB'),
+            GMB: filteredFavs.filter(s => s.mode === 'GMB'),
+            NLB: filteredFavs.filter(s => s.mode === 'NLB'),
         };
+        const hasAnyTotal = favoriteStations.length > 0;
         const hasAny = OPERATOR_ORDER.some(m => grouped[m].length > 0);
 
         return (
             <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {hasAnyTotal && (
+                    <div className="filter-container" role="tablist" aria-label={language === 'TC' ? '收藏分組' : 'Favorite groups'} style={{ marginBottom: '0.2rem' }}>
+                        {([
+                            { id: 'ALL', en: 'All', tc: '全部' },
+                            { id: 'MORNING', en: '☀️ Morning', tc: '☀️ 上班' },
+                            { id: 'HOME', en: '🏠 Home', tc: '🏠 回家' },
+                        ] as const).map((pill) => (
+                            <button
+                                key={pill.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={favGroupFilter === pill.id}
+                                className={`filter-pill ${favGroupFilter === pill.id ? 'active' : ''}`}
+                                style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem' }}
+                                onClick={() => setFavGroupFilter(pill.id)}
+                            >
+                                {language === 'TC' ? pill.tc : pill.en}
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {!hasAny ? (
                     <div className="glass-card" style={{
                         textAlign: 'center', padding: '3rem 2rem',
@@ -702,12 +730,18 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                             <Star size={32} strokeWidth={1.5} />
                         </div>
                         <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-color)', margin: 0 }}>
-                            {language === 'TC' ? '尚未收藏車站' : 'No Favorites Yet'}
+                            {hasAnyTotal
+                                ? (language === 'TC' ? '此分組尚未有收藏' : 'No Favorites in This Group')
+                                : (language === 'TC' ? '尚未收藏車站' : 'No Favorites Yet')}
                         </h3>
                         <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: 0, maxWidth: '280px', lineHeight: '1.5' }}>
-                            {language === 'TC'
-                                ? '在車站列表中點擊星標即可收藏常用車站。'
-                                : 'Tap the star icon on any station to save it here for quick access.'}
+                            {hasAnyTotal
+                                ? (language === 'TC'
+                                    ? '在「全部」頁點擊車站旁的 ☀ / 🏠 圖示即可加入上班或回家分組。'
+                                    : 'Tap the ☀ / 🏠 icon on any favorite under All to tag it for Morning or Home.')
+                                : (language === 'TC'
+                                    ? '在車站列表中點擊星標即可收藏常用車站。'
+                                    : 'Tap the star icon on any station to save it here for quick access.')}
                         </p>
                     </div>
                 ) : (
@@ -770,27 +804,30 @@ export default function StationList({ currentTab }: { currentTab: string }) {
     const isBusFamilyMode = effectiveMode === 'BUS_ALL' || effectiveMode === 'BUS' || effectiveMode === 'KMB' || effectiveMode === 'CTB' || effectiveMode === 'NLB';
 
     const modeFilterBar = currentTab === 'TRANSIT' ? (
-        <div className="filter-container" role="tablist" aria-label={language === 'TC' ? '交通模式篩選' : 'Transport mode filter'} style={{ marginBottom: '0.25rem' }}>
-            {([
-                { id: 'ALL', en: 'All', tc: '全部', active: effectiveMode === 'ALL' },
-                { id: 'MTR', en: 'MTR', tc: '港鐵', active: effectiveMode === 'MTR' },
-                { id: 'LRT', en: 'Light Rail', tc: '輕鐵', active: effectiveMode === 'LRT' },
-                { id: 'BUS_ALL', en: 'Bus', tc: '巴士', active: isBusFamilyMode },
-                { id: 'GMB', en: 'Minibus', tc: '小巴', active: effectiveMode === 'GMB' },
-            ] as const).map((pill) => (
-                <button
-                    key={pill.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={pill.active}
-                    className={`filter-pill ${pill.active ? 'active' : ''}`}
-                    style={{ padding: '0.48rem 0.82rem', fontSize: '0.82rem' }}
-                    onClick={() => setModeFilter(pill.id)}
-                >
-                    {language === 'TC' ? pill.tc : pill.en}
-                </button>
-            ))}
-        </div>
+        <>
+            <div className="filter-container" role="tablist" aria-label={language === 'TC' ? '交通模式篩選' : 'Transport mode filter'} style={{ marginBottom: '0.25rem' }}>
+                {([
+                    { id: 'ALL', en: 'All', tc: '全部', active: effectiveMode === 'ALL' },
+                    { id: 'MTR', en: 'MTR', tc: '港鐵', active: effectiveMode === 'MTR' },
+                    { id: 'LRT', en: 'Light Rail', tc: '輕鐵', active: effectiveMode === 'LRT' },
+                    { id: 'BUS_ALL', en: 'Bus', tc: '巴士', active: isBusFamilyMode },
+                    { id: 'GMB', en: 'Minibus', tc: '小巴', active: effectiveMode === 'GMB' },
+                ] as const).map((pill) => (
+                    <button
+                        key={pill.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={pill.active}
+                        className={`filter-pill ${pill.active ? 'active' : ''}`}
+                        style={{ padding: '0.48rem 0.82rem', fontSize: '0.82rem' }}
+                        onClick={() => setModeFilter(pill.id)}
+                    >
+                        {language === 'TC' ? pill.tc : pill.en}
+                    </button>
+                ))}
+            </div>
+            {!searchQuery.trim() && <RecentStrip />}
+        </>
     ) : null;
 
     if (effectiveMode === 'BUS_ALL') {
