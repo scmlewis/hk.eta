@@ -1,0 +1,243 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronDown, ChevronUp, Pin, X } from 'lucide-react';
+import { useAppStore } from '../store/useAppStore';
+import { OPERATORS } from '../constants/operators';
+import { QUERY_CONFIG } from '../constants/config';
+import { fetchMTR, fetchLRT, fetchBus, extractBusRoute } from '../services/api';
+import { normalizeStopId } from '../services/busStops';
+import { fetchKmbEta, fetchKmbStopEta } from '../services/kmbApi';
+import { fetchCtbEta } from '../services/ctbApi';
+import { fetchGmbEta } from '../services/gmbApi';
+import { fetchNlbEta } from '../services/nlbApi';
+import { formatEnglishTransitName } from '../utils/text';
+import { formatEtaText } from '../utils/etaFormat';
+import type { ETA } from '../types/eta';
+
+export default function PinnedEtaBar() {
+    const {
+        pinnedStop,
+        setPinnedStop,
+        language,
+        etaFormat,
+        setSelectedStation,
+        setSelectedBusRoute,
+    } = useAppStore();
+    const [minimized, setMinimized] = useState(false);
+
+    const isTC = language === 'TC';
+
+    const { data: etas, isLoading } = useQuery<ETA[]>({
+        queryKey: [
+            'pinned-eta',
+            pinnedStop?.mode ?? '',
+            pinnedStop?.id ?? '',
+            pinnedStop?.line ?? '',
+            pinnedStop?.bound ?? '',
+            pinnedStop?.serviceType ?? '',
+            pinnedStop?.gmbRouteId ?? '',
+            pinnedStop?.gmbRouteSeq ?? '',
+            pinnedStop?.gmbStopSeq ?? '',
+            pinnedStop?.nlbRouteId ?? '',
+            language,
+        ],
+        queryFn: async () => {
+            if (!pinnedStop) return [];
+            if (pinnedStop.mode === 'MTR' && pinnedStop.line) {
+                const res = await fetchMTR(pinnedStop.line, pinnedStop.id);
+                return [...res.up.slice(0, 1), ...res.down.slice(0, 1)];
+            }
+            if (pinnedStop.mode === 'LRT') {
+                const res = await fetchLRT(pinnedStop.id, language);
+                return res.flatMap((p) => p.etas).slice(0, 2);
+            }
+            if (pinnedStop.mode === 'BUS') {
+                const route = extractBusRoute(pinnedStop.id, pinnedStop.line);
+                const res = await fetchBus(route, language);
+                return res
+                    .filter((e) => normalizeStopId(e.stopId) === normalizeStopId(pinnedStop.id))
+                    .slice(0, 2);
+            }
+            if (pinnedStop.mode === 'KMB') {
+                const res = pinnedStop.line
+                    ? await fetchKmbEta(pinnedStop.id, pinnedStop.line, pinnedStop.serviceType ?? '1', pinnedStop.bound, language)
+                    : await fetchKmbStopEta(pinnedStop.id, language);
+                return res.etas.slice(0, 2);
+            }
+            if (pinnedStop.mode === 'CTB' && pinnedStop.line) {
+                const res = await fetchCtbEta(pinnedStop.id, pinnedStop.line, pinnedStop.bound, language);
+                return res.etas.slice(0, 2);
+            }
+            if (pinnedStop.mode === 'GMB' && pinnedStop.gmbRouteId && pinnedStop.gmbRouteSeq && pinnedStop.gmbStopSeq) {
+                const res = await fetchGmbEta(
+                    pinnedStop.gmbRouteId,
+                    pinnedStop.gmbRouteSeq,
+                    pinnedStop.gmbStopSeq,
+                    language,
+                    { routeCode: pinnedStop.line }
+                );
+                return res.etas.slice(0, 2);
+            }
+            if (pinnedStop.mode === 'NLB' && pinnedStop.nlbRouteId) {
+                const res = await fetchNlbEta(pinnedStop.nlbRouteId, pinnedStop.id, language, {
+                    routeNo: pinnedStop.line,
+                });
+                return res.etas.slice(0, 2);
+            }
+            return [];
+        },
+        enabled: Boolean(pinnedStop),
+        refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
+        staleTime: QUERY_CONFIG.STALE_TIME,
+    });
+
+    if (!pinnedStop) return null;
+
+    const op = OPERATORS[pinnedStop.mode];
+    const accent = op?.color ?? 'var(--primary-color)';
+    const stopName = isTC ? (pinnedStop.nameTc || pinnedStop.name) : formatEnglishTransitName(pinnedStop.name);
+
+    const handleJump = () => {
+        if (
+            (pinnedStop.mode === 'KMB' || pinnedStop.mode === 'CTB' || pinnedStop.mode === 'GMB' || pinnedStop.mode === 'NLB' || pinnedStop.mode === 'BUS') &&
+            pinnedStop.line
+        ) {
+            setSelectedStation(null);
+            setSelectedBusRoute({
+                mode: pinnedStop.mode,
+                route: pinnedStop.line,
+                bound: pinnedStop.bound,
+                serviceType: pinnedStop.serviceType,
+                gmbRegion: pinnedStop.gmbRegion,
+                gmbRouteId: pinnedStop.gmbRouteId,
+                gmbRouteSeq: pinnedStop.gmbRouteSeq,
+                nlbRouteId: pinnedStop.nlbRouteId,
+                destEn: pinnedStop.destEn,
+                destTc: pinnedStop.destTc,
+                initialStopId: pinnedStop.id,
+            });
+        } else {
+            setSelectedBusRoute(null);
+            setSelectedStation(pinnedStop);
+        }
+    };
+
+    return (
+        <div
+            role="region"
+            aria-label={isTC ? '置頂實時班次' : 'Pinned live ETA'}
+            style={{
+                position: 'sticky',
+                top: 'var(--app-header-height, 56px)',
+                zIndex: 450,
+                padding: '0.4rem 0.75rem 0',
+            }}
+        >
+            <div
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    padding: minimized ? '0.32rem 0.65rem' : '0.48rem 0.7rem',
+                    borderRadius: '12px',
+                    background: 'var(--nav-bg)',
+                    backdropFilter: 'blur(14px)',
+                    WebkitBackdropFilter: 'blur(14px)',
+                    border: `1.5px solid ${accent}`,
+                    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.28)',
+                }}
+            >
+                <button
+                    type="button"
+                    onClick={handleJump}
+                    style={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        textAlign: 'left',
+                        color: 'var(--text-color)',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                        <Pin size={13} color={accent} style={{ flexShrink: 0 }} />
+                        {pinnedStop.line && (
+                            <span
+                                style={{
+                                    padding: '0.1rem 0.35rem',
+                                    borderRadius: '5px',
+                                    border: `1px solid ${accent}`,
+                                    color: accent,
+                                    fontWeight: 800,
+                                    fontSize: '0.76rem',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                {pinnedStop.line}
+                            </span>
+                        )}
+                        <span style={{ fontSize: '0.82rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {stopName}
+                        </span>
+                    </div>
+
+                    {!minimized && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+                            {isLoading ? (
+                                <span className="shimmer" style={{ width: '40px', height: '18px', display: 'inline-block' }} />
+                            ) : etas && etas.length > 0 ? (
+                                etas.slice(0, 2).map((eta, i) => {
+                                    const urgent = eta.status === 'ARRIVING' || eta.ttiMinutes === 0 || eta.ttiMinutes === 1;
+                                    return (
+                                        <span
+                                            key={eta.id}
+                                            style={{
+                                                fontSize: i === 0 ? '0.78rem' : '0.7rem',
+                                                fontWeight: i === 0 ? 800 : 600,
+                                                padding: '0.12rem 0.38rem',
+                                                borderRadius: '5px',
+                                                background: i === 0
+                                                    ? (urgent ? 'rgba(16,185,129,0.2)' : 'rgba(59,130,246,0.18)')
+                                                    : 'var(--surface-card)',
+                                                color: i === 0
+                                                    ? (urgent ? '#10b981' : 'var(--text-color)')
+                                                    : 'var(--text-muted)',
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {formatEtaText(eta, etaFormat, isTC, true)}
+                                        </span>
+                                    );
+                                })
+                            ) : (
+                                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>--</span>
+                            )}
+                        </div>
+                    )}
+                </button>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.15rem', flexShrink: 0 }}>
+                    <button
+                        type="button"
+                        aria-label={minimized ? (isTC ? '展開置頂列' : 'Expand pinned bar') : (isTC ? '收合置頂列' : 'Minimize pinned bar')}
+                        onClick={() => setMinimized((m) => !m)}
+                        style={{ padding: '4px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
+                    >
+                        {minimized ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={isTC ? '取消置頂' : 'Unpin'}
+                        onClick={() => setPinnedStop(null)}
+                        style={{ padding: '4px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
+                    >
+                        <X size={14} />
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}

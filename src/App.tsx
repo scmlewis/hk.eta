@@ -9,6 +9,7 @@ import About from './components/About';
 import FloatingGeoButton from './components/FloatingGeoButton';
 import NearbyStationsSheet from './components/NearbyStationsSheet';
 import RouteKeypad from './components/RouteKeypad';
+import PinnedEtaBar from './components/PinnedEtaBar';
 import SEO from './components/SEO';
 import { TAB_SEO } from './config/seo';
 import { useAppStore } from './store/useAppStore';
@@ -123,6 +124,7 @@ function App() {
     <HelmetProvider>
       <SEO title={tabSeo[langKey].title.replace(/ \| HK\.ETA$/, '')} description={tabSeo[langKey].description} />
       <Header />
+      <PinnedEtaBar />
       <main className="content" style={isKeypadOpen && !selectedStation && !selectedBusRoute ? { paddingBottom: '21rem' } : undefined}>
         {renderContent()}
       </main>

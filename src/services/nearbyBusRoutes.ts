@@ -358,7 +358,8 @@ export function computeNearbyCtbRoutes(
 /** Loads KMB & CTB catalogs on demand and returns unified nearby KMB + Citybus + MTR Bus routes. */
 export async function findNearbyBusRoutes(
     userLat: number,
-    userLng: number
+    userLng: number,
+    radiusKm?: number
 ): Promise<NearbyBusRouteItem[]> {
     const [kmbRoutes, kmbStops, kmbRouteStops, ctbRoutes, ctbStops, ctbRouteStops] = await Promise.all([
         loadKmbRoutes().catch(() => [] as KmbRoute[]),
@@ -370,13 +371,16 @@ export async function findNearbyBusRoutes(
     ]);
 
     const jointSet = buildJointKmbCtbRouteSet(kmbRoutes, ctbRoutes);
+    const radiusOpts = radiusKm
+        ? { primaryRadiusKm: radiusKm, fallbackRadiusKm: Math.max(radiusKm, 1.5) }
+        : undefined;
 
     let kmb: NearbyBusRouteItem[] = [];
     if (kmbRoutes.length > 0 && Object.keys(kmbStops).length > 0) {
         if (!stopToRoutesIndex) {
             stopToRoutesIndex = buildStopToRoutesIndex(kmbRoutes, kmbRouteStops);
         }
-        kmb = computeNearbyKmbRoutes(userLat, userLng, kmbStops, stopToRoutesIndex, jointSet);
+        kmb = computeNearbyKmbRoutes(userLat, userLng, kmbStops, stopToRoutesIndex, jointSet, radiusOpts);
     }
 
     let ctb: NearbyBusRouteItem[] = [];
@@ -384,10 +388,10 @@ export async function findNearbyBusRoutes(
         if (!ctbStopToRoutesIndex) {
             ctbStopToRoutesIndex = buildCtbStopToRoutesIndex(ctbRoutes, ctbRouteStops);
         }
-        ctb = computeNearbyCtbRoutes(userLat, userLng, ctbStops, ctbStopToRoutesIndex, jointSet);
+        ctb = computeNearbyCtbRoutes(userLat, userLng, ctbStops, ctbStopToRoutesIndex, jointSet, radiusOpts);
     }
 
-    const mtrBus = findNearbyMtrBusRoutes(userLat, userLng);
+    const mtrBus = findNearbyMtrBusRoutes(userLat, userLng, radiusOpts);
 
     return [...kmb, ...ctb, ...mtrBus]
         .sort((a, b) => {
@@ -396,6 +400,123 @@ export async function findNearbyBusRoutes(
             return a.route.localeCompare(b.route, undefined, { numeric: true, sensitivity: 'base' });
         })
         .slice(0, 35);
+}
+
+export interface StopRouteEntry {
+    mode: 'KMB' | 'CTB' | 'BUS';
+    route: string;
+    bound?: KmbBound;
+    serviceType?: string;
+    mtrBusDir?: string;
+    isCircular?: boolean;
+    origEn: string;
+    origTc: string;
+    destEn: string;
+    destTc: string;
+    stopId: string;
+    isJointKmbCtb: boolean;
+}
+
+/** Returns all routes serving a specific physical stop ID for KMB, CTB, or MTR Bus. */
+export async function findRoutesAtStop(
+    mode: 'KMB' | 'CTB' | 'BUS',
+    stopId: string,
+    stopNameEn?: string
+): Promise<StopRouteEntry[]> {
+    if (mode === 'KMB') {
+        const [routes, routeStops, ctbRoutes] = await Promise.all([
+            loadKmbRoutes(),
+            loadKmbRouteStops(),
+            loadCtbRoutes().catch(() => [] as CtbRoute[]),
+        ]);
+        if (!stopToRoutesIndex) {
+            stopToRoutesIndex = buildStopToRoutesIndex(routes, routeStops);
+        }
+        const jointSet = buildJointKmbCtbRouteSet(routes, ctbRoutes);
+        const serving = stopToRoutesIndex.get(stopId) ?? [];
+        const dedup = new Map<string, StopRouteEntry>();
+        for (const r of serving) {
+            const key = `${r.route}_${r.bound}`;
+            const existing = dedup.get(key);
+            if (existing && existing.serviceType === '1') continue;
+            dedup.set(key, {
+                mode: 'KMB',
+                route: r.route,
+                bound: r.bound,
+                serviceType: r.serviceType,
+                origEn: r.origEn,
+                origTc: r.origTc,
+                destEn: r.destEn,
+                destTc: r.destTc,
+                stopId,
+                isJointKmbCtb: jointSet.has(r.route.toUpperCase()),
+            });
+        }
+        return Array.from(dedup.values()).sort((a, b) =>
+            a.route.localeCompare(b.route, undefined, { numeric: true, sensitivity: 'base' })
+        );
+    }
+
+    if (mode === 'CTB') {
+        const [routes, routeStops] = await Promise.all([
+            loadCtbRoutes(),
+            loadCtbRouteStops(),
+        ]);
+        if (!ctbStopToRoutesIndex) {
+            ctbStopToRoutesIndex = buildCtbStopToRoutesIndex(routes, routeStops);
+        }
+        const serving = ctbStopToRoutesIndex.get(stopId) ?? [];
+        const dedup = new Map<string, StopRouteEntry>();
+        for (const { route: r, bound } of serving) {
+            const key = `${r.route}_${bound}`;
+            if (dedup.has(key)) continue;
+            const isIn = bound === 'I';
+            dedup.set(key, {
+                mode: 'CTB',
+                route: r.route,
+                bound,
+                origEn: isIn ? r.destEn : r.origEn,
+                origTc: isIn ? r.destTc : r.origTc,
+                destEn: isIn ? r.origEn : r.destEn,
+                destTc: isIn ? r.origTc : r.destTc,
+                stopId,
+                isJointKmbCtb: false,
+            });
+        }
+        return Array.from(dedup.values()).sort((a, b) =>
+            a.route.localeCompare(b.route, undefined, { numeric: true, sensitivity: 'base' })
+        );
+    }
+
+    // MTR Bus: match by exact stopId or same stopNameEn across routes
+    const targetName = stopNameEn?.trim().toLowerCase();
+    const entries: StopRouteEntry[] = [];
+    for (const g of BUS_GROUPS) {
+        const routeNo = typeof g.groupName === 'string' ? g.groupName : g.groupName.en;
+        const dirs = getMtrBusDirections(routeNo, g.desc);
+        for (const d of dirs) {
+            const matchedStop = d.stops.find(
+                (s) => s.id === stopId || (targetName && s.nameEn.trim().toLowerCase() === targetName)
+            );
+            if (matchedStop) {
+                entries.push({
+                    mode: 'BUS',
+                    route: routeNo,
+                    mtrBusDir: d.dir,
+                    isCircular: d.isCircular,
+                    origEn: d.origEn,
+                    origTc: d.origTc,
+                    destEn: d.destEn,
+                    destTc: d.destTc,
+                    stopId: matchedStop.id,
+                    isJointKmbCtb: false,
+                });
+            }
+        }
+    }
+    return entries.sort((a, b) =>
+        a.route.localeCompare(b.route, undefined, { numeric: true, sensitivity: 'base' })
+    );
 }
 
 export function resetNearbyBusIndex(): void {

@@ -9,18 +9,21 @@ import { loadGmbRoutes } from '../services/gmbApi';
 import { BUS_GROUPS } from '../constants/transportData';
 import { getValidNextChars } from '../utils/keypad';
 
-const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const DIGITS_PHONE = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const DIGITS_CALC = ['7', '8', '9', '4', '5', '6', '1', '2', '3'];
 const FALLBACK_LETTERS = ['A', 'B', 'C', 'E', 'H', 'K', 'M', 'N', 'P', 'R', 'S', 'T', 'W', 'X'];
 
 export default function RouteKeypad() {
     const {
         language,
         activeModeFilter,
+        keypadLayout,
         searchQuery,
         setSearchQuery,
         setIsKeypadOpen,
     } = useAppStore();
     const isTC = language === 'TC';
+    const DIGITS = keypadLayout === 'calc' ? DIGITS_CALC : DIGITS_PHONE;
 
     const needsBus = activeModeFilter === 'ALL' || activeModeFilter === 'BUS_ALL' || activeModeFilter === 'KMB' || activeModeFilter === 'CTB' || activeModeFilter === 'NLB';
     const needsGmb = activeModeFilter === 'ALL' || activeModeFilter === 'GMB';

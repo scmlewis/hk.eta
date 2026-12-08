@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { LocateFixed, Loader2, MapPin, RefreshCw } from 'lucide-react';
-import { useAppStore } from '../store/useAppStore';
+import { useAppStore, type NearbyRadiusKm } from '../store/useAppStore';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
 import { findNearbyBusRoutes, type NearbyBusRouteItem } from '../services/nearbyBusRoutes';
 import NearbyStations from './NearbyStations';
@@ -12,6 +12,8 @@ export default function NearbyView() {
     const {
         language,
         nearbyStations,
+        nearbyRadiusKm,
+        setNearbyRadiusKm,
         isLocating,
         locationError,
         setIsLocating,
@@ -21,22 +23,35 @@ export default function NearbyView() {
     const isTC = language === 'TC';
     const [modeFilter, setModeFilter] = useState<NearbyFilter>('ALL');
     const [nearbyBusRoutes, setNearbyBusRoutes] = useState<NearbyBusRouteItem[]>([]);
+    const lastCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
-    const locate = useCallback(async () => {
+    const locate = useCallback(async (overrideRadius?: NearbyRadiusKm) => {
         if (isLocating) return;
+        const radius = overrideRadius ?? nearbyRadiusKm;
         setIsLocating(true);
         try {
             const coords = await getCurrentPosition();
+            lastCoordsRef.current = { lat: coords.latitude, lng: coords.longitude };
             const [railAndMtrBus, busRoutes] = await Promise.all([
                 Promise.resolve(findNearestStations(coords.latitude, coords.longitude, 5, null)),
-                findNearbyBusRoutes(coords.latitude, coords.longitude).catch(() => [] as NearbyBusRouteItem[]),
+                findNearbyBusRoutes(coords.latitude, coords.longitude, radius).catch(() => [] as NearbyBusRouteItem[]),
             ]);
             setNearbyStations(railAndMtrBus);
             setNearbyBusRoutes(busRoutes);
         } catch (err) {
             setLocationError(typeof err === 'string' ? err : 'Unable to get location.');
         }
-    }, [isLocating, setIsLocating, setNearbyStations, setLocationError]);
+    }, [isLocating, nearbyRadiusKm, setIsLocating, setNearbyStations, setLocationError]);
+
+    const handleRadiusChange = useCallback((radius: NearbyRadiusKm) => {
+        setNearbyRadiusKm(radius);
+        const coords = lastCoordsRef.current;
+        if (coords) {
+            void findNearbyBusRoutes(coords.lat, coords.lng, radius)
+                .then(setNearbyBusRoutes)
+                .catch(() => setNearbyBusRoutes([]));
+        }
+    }, [setNearbyRadiusKm]);
 
     // Auto-locate once when entering Nearby tab if we don't have results or an error yet
     useEffect(() => {
@@ -82,12 +97,45 @@ export default function NearbyView() {
                     type="button"
                     aria-label={isTC ? '重新定位' : 'Refresh location'}
                     className="refresh-btn"
-                    onClick={locate}
+                    onClick={() => locate()}
                     disabled={isLocating}
                     style={{ width: '38px', height: '38px', flexShrink: 0 }}
                 >
                     <RefreshCw size={16} className={isLocating ? 'spin' : ''} />
                 </button>
+            </div>
+
+            {/* Radius selector pills */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginRight: '0.15rem' }}>
+                    {isTC ? '範圍:' : 'Radius:'}
+                </span>
+                {([
+                    { value: 0.1, label: '100m' },
+                    { value: 0.25, label: '250m' },
+                    { value: 0.5, label: '500m' },
+                    { value: 1, label: '1km' },
+                ] as const).map((r) => {
+                    const active = nearbyRadiusKm === r.value;
+                    return (
+                        <button
+                            key={r.value}
+                            type="button"
+                            onClick={() => handleRadiusChange(r.value)}
+                            style={{
+                                padding: '0.22rem 0.58rem',
+                                borderRadius: '999px',
+                                fontSize: '0.74rem',
+                                fontWeight: 700,
+                                border: `1px solid ${active ? 'var(--primary-color)' : 'var(--border-color)'}`,
+                                background: active ? 'rgba(59,130,246,0.16)' : 'var(--surface-card)',
+                                color: active ? 'var(--primary-color)' : 'var(--text-muted)',
+                            }}
+                        >
+                            {r.label}
+                        </button>
+                    );
+                })}
             </div>
 
             {locationError && (
@@ -109,7 +157,7 @@ export default function NearbyView() {
                     <span style={{ fontSize: '0.88rem' }}>{locationError}</span>
                     <button
                         type="button"
-                        onClick={locate}
+                        onClick={() => locate()}
                         className="near-me-btn"
                         style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }}
                     >
@@ -157,7 +205,7 @@ export default function NearbyView() {
                     </p>
                     <button
                         type="button"
-                        onClick={locate}
+                        onClick={() => locate()}
                         className="near-me-btn"
                         style={{ padding: '0.55rem 1.2rem', fontSize: '0.9rem' }}
                     >

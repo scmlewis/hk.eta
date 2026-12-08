@@ -8,6 +8,7 @@ import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
 import { formatEnglishTransitName } from '../utils/text';
+import { formatEtaText } from '../utils/etaFormat';
 import type { NearbyBusRouteItem } from '../services/nearbyBusRoutes';
 import type { ETA } from '../types/eta';
 
@@ -31,7 +32,7 @@ function formatEtaPill(eta: ETA, isTC: boolean): { text: string; urgent: boolean
 }
 
 export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
-    const { language, setSelectedBusRoute } = useAppStore();
+    const { language, etaFormat, setSelectedBusRoute } = useAppStore();
     const isTC = language === 'TC';
 
     // Collect unique KMB physical stops & unique MTR Bus routes for batch live ETA fetch
@@ -290,7 +291,7 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                                                 whiteSpace: 'nowrap',
                                             }}
                                         >
-                                            {pill.text}
+                                            {formatEtaText(eta, etaFormat, isTC, true)}
                                         </span>
                                     );
                                 })

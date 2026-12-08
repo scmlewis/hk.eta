@@ -18,6 +18,7 @@ import RecentStrip from './RecentStrip';
 import { fetchRouteStops, getStopName, collapseConsecutiveSameName, isCircularRoute } from '../services/busStops';
 import { scrollToElement, scrollToTop, setHeaderHeightVar } from '../utils/scroll';
 import { findInterchangeLines } from '../utils/interchange';
+import { getAutoCommuteGroup } from '../utils/etaFormat';
 import { OPERATOR_ORDER, OPERATORS } from '../constants/operators';
 import type { Station, TransportMode } from '../types/eta';
 
@@ -140,8 +141,14 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 }
 
 export default function StationList({ currentTab }: { currentTab: string }) {
-    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, favoriteGroups, toggleFavorite } = useAppStore();
-    const [favGroupFilter, setFavGroupFilter] = useState<FavGroup>('ALL');
+    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, nearbyStations, favoriteStations, favoriteGroups, autoCommuteGroup, toggleFavorite } = useAppStore();
+    const [favGroupFilter, setFavGroupFilter] = useState<FavGroup>(() => {
+        if (!autoCommuteGroup) return 'ALL';
+        const suggested = getAutoCommuteGroup();
+        if (suggested === 'ALL') return 'ALL';
+        const hasTagged = favoriteStations.some((s) => favoriteGroups?.[getStationFavoriteKey(s)] === suggested);
+        return hasTagged ? suggested : 'ALL';
+    });
     const effectiveMode: 'ALL' | 'BUS_ALL' | TransportMode =
         currentTab === 'TRANSIT'
             ? activeModeFilter

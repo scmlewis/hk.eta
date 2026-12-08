@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Loader2, LocateFixed, RotateCw, Share2, Star } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Layers, Loader2, LocateFixed, Pin, RotateCw, Share2, Star } from 'lucide-react';
 import { useAppStore, getStationFavoriteKey, type ActiveBusRoute } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import { QUERY_CONFIG } from '../constants/config';
@@ -15,6 +15,8 @@ import { getMtrBusDirections } from '../services/mtrBusRoute';
 import { fetchMergedJointEta } from '../services/jointBusEta';
 import { getCurrentPosition, haversineDistanceKm } from '../utils/geolocation';
 import { formatEnglishTransitName } from '../utils/text';
+import { formatEtaText } from '../utils/etaFormat';
+import StopRoutesModal from './StopRoutesModal';
 import type { ETA, Station } from '../types/eta';
 
 interface NormalizedBusStop {
@@ -33,14 +35,19 @@ function formatDist(km: number): string {
 function InlineStopEta({
     route,
     stop,
+    station,
     kmbCandidates,
+    onOpenAllRoutes,
 }: {
     route: ActiveBusRoute;
     stop: NormalizedBusStop;
+    station: Station;
     kmbCandidates?: NormalizedBusStop[];
+    onOpenAllRoutes?: () => void;
 }) {
-    const { language } = useAppStore();
+    const { language, etaFormat, pinnedStop, setPinnedStop } = useAppStore();
     const isTC = language === 'TC';
+    const isPinned = Boolean(pinnedStop && getStationFavoriteKey(pinnedStop) === getStationFavoriteKey(station));
 
     const isMtrBus = route.mode === 'BUS';
 
@@ -168,17 +175,66 @@ function InlineStopEta({
                         ? (isTC ? '九巴 · 城巴合併班次' : 'Merged KMB · CTB Arrivals')
                         : (isTC ? '即將到站' : 'Upcoming Arrivals')}
                 </span>
-                <button
-                    type="button"
-                    aria-label={isTC ? '重新整理此站班次' : 'Refresh stop arrivals'}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        refetch();
-                    }}
-                    style={{ padding: '4px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
-                >
-                    <RotateCw size={13} className={isFetching ? 'spin' : ''} />
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                    {onOpenAllRoutes && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenAllRoutes();
+                            }}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem',
+                                padding: '0.18rem 0.45rem',
+                                borderRadius: '6px',
+                                border: '1px solid var(--border-color)',
+                                background: 'var(--surface-card)',
+                                color: 'var(--text-muted)',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                            }}
+                        >
+                            <Layers size={11} />
+                            <span>{isTC ? '同站路線' : 'All Routes'}</span>
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        aria-label={isPinned ? (isTC ? '取消置頂' : 'Unpin stop') : (isTC ? '置頂此站' : 'Pin stop')}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setPinnedStop(isPinned ? null : station);
+                        }}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.22rem',
+                            padding: '0.18rem 0.45rem',
+                            borderRadius: '6px',
+                            border: `1px solid ${isPinned ? 'var(--primary-color)' : 'var(--border-color)'}`,
+                            background: isPinned ? 'rgba(59,130,246,0.16)' : 'var(--surface-card)',
+                            color: isPinned ? 'var(--primary-color)' : 'var(--text-muted)',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                        }}
+                    >
+                        <Pin size={11} />
+                        <span>{isPinned ? (isTC ? '已置頂' : 'Pinned') : (isTC ? '置頂' : 'Pin')}</span>
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={isTC ? '重新整理此站班次' : 'Refresh stop arrivals'}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            refetch();
+                        }}
+                        style={{ padding: '4px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
+                    >
+                        <RotateCw size={13} className={isFetching ? 'spin' : ''} />
+                    </button>
+                </div>
             </div>
 
             {etas.length === 0 ? (
@@ -210,13 +266,9 @@ function InlineStopEta({
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
                                     <span style={{ fontSize: isFirst ? '1.02rem' : '0.9rem', fontWeight: isFirst ? 800 : 700, color: isArriving ? '#10b981' : 'var(--text-color)', minWidth: '58px' }}>
-                                        {isArriving
-                                            ? (isTC ? '即將抵達' : 'Arriving')
-                                            : typeof eta.ttiMinutes === 'number'
-                                                ? (isTC ? `${eta.ttiMinutes} 分鐘` : `${eta.ttiMinutes} min`)
-                                                : (eta.tti || '--')}
+                                        {formatEtaText(eta, etaFormat, isTC, false)}
                                     </span>
-                                    {eta.time && (
+                                    {eta.time && etaFormat === 'relative' && (
                                         <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                                             {eta.time}
                                         </span>
@@ -267,6 +319,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const [isLocatingStop, setIsLocatingStop] = useState(false);
     const [locError, setLocError] = useState<string | null>(null);
     const [copiedLink, setCopiedLink] = useState(false);
+    const [allRoutesStop, setAllRoutesStop] = useState<NormalizedBusStop | null>(null);
     const stopRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
     const handleShareRoute = async () => {
@@ -652,7 +705,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                             gap: '0.7rem',
                                             padding: '0.72rem 0.4rem 0.72rem 0.85rem',
                                             textAlign: 'left',
-                                            color: 'white',
+                                            color: 'var(--text-color)',
                                             minHeight: '48px',
                                         }}
                                     >
@@ -720,13 +773,28 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                     <InlineStopEta
                                         route={route}
                                         stop={stop}
+                                        station={station}
                                         kmbCandidates={kmbJointStops}
+                                        onOpenAllRoutes={
+                                            route.mode === 'KMB' || route.mode === 'CTB' || route.mode === 'BUS'
+                                                ? () => setAllRoutesStop(stop)
+                                                : undefined
+                                        }
                                     />
                                 )}
                             </div>
                         );
                     })}
                 </div>
+            )}
+            {allRoutesStop && (route.mode === 'KMB' || route.mode === 'CTB' || route.mode === 'BUS') && (
+                <StopRoutesModal
+                    mode={route.mode}
+                    stopId={allRoutesStop.id}
+                    stopNameEn={allRoutesStop.nameEn}
+                    stopNameTc={allRoutesStop.nameTc}
+                    onClose={() => setAllRoutesStop(null)}
+                />
             )}
         </div>
     );

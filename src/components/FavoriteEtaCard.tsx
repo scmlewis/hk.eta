@@ -10,6 +10,7 @@ import { fetchCtbEta } from '../services/ctbApi';
 import { fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbEta } from '../services/nlbApi';
 import { formatEnglishTransitName } from '../utils/text';
+import { formatEtaText } from '../utils/etaFormat';
 import type { ETA, Station } from '../types/eta';
 
 interface FavoriteEtaCardProps {
@@ -41,7 +42,7 @@ function formatPill(eta: ETA, isTC: boolean): { text: string; urgent: boolean } 
 }
 
 export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }: FavoriteEtaCardProps) {
-    const { language, favoriteGroups, setFavoriteGroup } = useAppStore();
+    const { language, etaFormat, favoriteGroups, setFavoriteGroup } = useAppStore();
     const isTC = language === 'TC';
     const op = OPERATORS[station.mode];
     const modeColor = op?.color ?? 'var(--primary-color)';
@@ -201,7 +202,7 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                                         whiteSpace: 'nowrap',
                                     }}
                                 >
-                                    {pill.text}
+                                    {formatEtaText(eta, etaFormat, isTC, true)}
                                 </span>
                             );
                         })

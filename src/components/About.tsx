@@ -1,7 +1,9 @@
+import { useRef, useState } from 'react';
+import { Download, Upload } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useMTRLineStatus } from '../hooks/useMTRLineStatus';
 import { MTR_LINE_COLORS } from '../constants/mtrData';
-import type { FontSize, ThemeMode } from '../store/useAppStore';
+import type { EtaFormat, FontSize, KeypadLayout, ThemeMode } from '../store/useAppStore';
 
 const MTR_LINE_NAMES: Record<string, { en: string; tc: string }> = {
     TCL: { en: 'Tung Chung', tc: '東涌' },
@@ -26,9 +28,80 @@ const STATUS_DOT_COLORS: Record<string, string> = {
 };
 
 export default function About() {
-    const { language, fontSize, setFontSize, theme, setTheme } = useAppStore();
+    const {
+        language,
+        fontSize,
+        setFontSize,
+        theme,
+        setTheme,
+        etaFormat,
+        setEtaFormat,
+        keypadLayout,
+        setKeypadLayout,
+        autoCommuteGroup,
+        setAutoCommuteGroup,
+        favoriteStations,
+        favoriteGroups,
+        importUserData,
+    } = useAppStore();
     const isTC = language === 'TC';
     const { statusMap, isLoading: statusLoading } = useMTRLineStatus();
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const [backupStatus, setBackupStatus] = useState<string | null>(null);
+
+    const handleExportBackup = () => {
+        const payload = {
+            app: 'HK.ETA',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            favoriteStations,
+            favoriteGroups,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hk-eta-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setBackupStatus(isTC ? `已匯出 ${favoriteStations.length} 個收藏` : `Exported ${favoriteStations.length} favorites`);
+    };
+
+    const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            if (!parsed || !Array.isArray(parsed.favoriteStations)) {
+                throw new Error('Invalid backup format');
+            }
+            importUserData({
+                favoriteStations: parsed.favoriteStations,
+                favoriteGroups: parsed.favoriteGroups,
+            });
+            setBackupStatus(
+                isTC
+                    ? `已匯入 ${parsed.favoriteStations.length} 個收藏`
+                    : `Imported ${parsed.favoriteStations.length} favorites`
+            );
+        } catch {
+            setBackupStatus(isTC ? '匯入失敗：檔案格式無效' : 'Import failed: invalid JSON file');
+        } finally {
+            e.target.value = '';
+        }
+    };
+
+    const etaFormatOptions: { value: EtaFormat; label: string }[] = [
+        { value: 'relative', label: isTC ? '5 分鐘' : '5 min' },
+        { value: 'clock', label: '19:42' },
+        { value: 'both', label: isTC ? '兩者' : 'Both' },
+    ];
+
+    const keypadOptions: { value: KeypadLayout; label: string }[] = [
+        { value: 'phone', label: isTC ? '電話 (1-2-3)' : 'Phone (1-2-3)' },
+        { value: 'calc', label: isTC ? '計算機 (7-8-9)' : 'Calc (7-8-9)' },
+    ];
 
     const themeOptions: { value: ThemeMode; label: string; icon: string }[] = [
         { value: 'dark', label: isTC ? '深色' : 'Dark', icon: '🌙' },
@@ -129,7 +202,7 @@ export default function About() {
             </div>
 
             {/* Font Size Setting */}
-            <div style={{ marginBottom: '1.25rem' }}>
+            <div style={{ marginBottom: '1.1rem' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
                     {isTC ? '字體大小' : 'Font Size'}
                 </label>
@@ -145,10 +218,10 @@ export default function About() {
                                 borderRadius: '10px',
                                 border: fontSize === opt.value
                                     ? '1.5px solid var(--primary-color)'
-                                    : '1px solid rgba(255,255,255,0.08)',
+                                    : '1px solid var(--border-color)',
                                 background: fontSize === opt.value
                                     ? 'rgba(59, 130, 246, 0.1)'
-                                    : 'rgba(255,255,255,0.03)',
+                                    : 'var(--surface-card)',
                                 color: fontSize === opt.value ? 'var(--text-color)' : 'var(--text-muted)',
                                 fontWeight: 600,
                                 fontSize: '0.85rem',
@@ -167,6 +240,191 @@ export default function About() {
                         </button>
                     ))}
                 </div>
+            </div>
+
+            {/* ETA Format Setting */}
+            <div style={{ marginBottom: '1.1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    {isTC ? '報時格式' : 'ETA Time Format'}
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    {etaFormatOptions.map(opt => (
+                        <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setEtaFormat(opt.value)}
+                            style={{
+                                flex: 1,
+                                padding: '0.55rem 0.5rem',
+                                borderRadius: '10px',
+                                border: etaFormat === opt.value
+                                    ? '1.5px solid var(--primary-color)'
+                                    : '1px solid var(--border-color)',
+                                background: etaFormat === opt.value
+                                    ? 'rgba(59, 130, 246, 0.12)'
+                                    : 'var(--surface-card)',
+                                color: etaFormat === opt.value ? 'var(--text-color)' : 'var(--text-muted)',
+                                fontWeight: 600,
+                                fontSize: '0.84rem',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {opt.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {/* Keypad Layout Setting */}
+            <div style={{ marginBottom: '1.1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    {isTC ? '路線鍵盤排列' : 'Route Keypad Layout'}
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    {keypadOptions.map(opt => (
+                        <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setKeypadLayout(opt.value)}
+                            style={{
+                                flex: 1,
+                                padding: '0.55rem 0.5rem',
+                                borderRadius: '10px',
+                                border: keypadLayout === opt.value
+                                    ? '1.5px solid var(--primary-color)'
+                                    : '1px solid var(--border-color)',
+                                background: keypadLayout === opt.value
+                                    ? 'rgba(59, 130, 246, 0.12)'
+                                    : 'var(--surface-card)',
+                                color: keypadLayout === opt.value ? 'var(--text-color)' : 'var(--text-muted)',
+                                fontWeight: 600,
+                                fontSize: '0.84rem',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {opt.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {/* Auto Commute Group Toggle */}
+            <div style={{ marginBottom: '1.1rem' }}>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoCommuteGroup}
+                    onClick={() => setAutoCommuteGroup(!autoCommuteGroup)}
+                    style={{
+                        width: '100%',
+                        padding: '0.65rem 0.8rem',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--surface-card)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                        textAlign: 'left',
+                        color: 'var(--text-color)',
+                    }}
+                >
+                    <div>
+                        <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                            {isTC ? '按時段自動切換收藏分組' : 'Auto-select Morning / Home Favorites'}
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                            {isTC ? '早上顯示「上班」，傍晚顯示「回家」' : 'Shows Morning (5–12h) and Home (17–23h) automatically'}
+                        </div>
+                    </div>
+                    <span
+                        style={{
+                            width: '40px',
+                            height: '22px',
+                            borderRadius: '999px',
+                            background: autoCommuteGroup ? 'var(--primary-color)' : 'var(--border-color)',
+                            position: 'relative',
+                            flexShrink: 0,
+                            transition: 'background 0.15s',
+                        }}
+                    >
+                        <span
+                            style={{
+                                position: 'absolute',
+                                top: '2px',
+                                left: autoCommuteGroup ? '20px' : '2px',
+                                width: '18px',
+                                height: '18px',
+                                borderRadius: '50%',
+                                background: '#ffffff',
+                                transition: 'left 0.15s',
+                            }}
+                        />
+                    </span>
+                </button>
+            </div>
+
+            {/* Backup & Restore Favorites */}
+            <div style={{ marginBottom: '1.35rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    {isTC ? '備份及還原收藏' : 'Backup & Restore Favorites'}
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                        type="button"
+                        onClick={handleExportBackup}
+                        style={{
+                            flex: 1,
+                            padding: '0.55rem 0.6rem',
+                            borderRadius: '10px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--surface-card)',
+                            color: 'var(--text-color)',
+                            fontWeight: 600,
+                            fontSize: '0.84rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.35rem',
+                        }}
+                    >
+                        <Download size={14} />
+                        <span>{isTC ? '匯出 JSON' : 'Export JSON'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        style={{
+                            flex: 1,
+                            padding: '0.55rem 0.6rem',
+                            borderRadius: '10px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--surface-card)',
+                            color: 'var(--text-color)',
+                            fontWeight: 600,
+                            fontSize: '0.84rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.35rem',
+                        }}
+                    >
+                        <Upload size={14} />
+                        <span>{isTC ? '匯入 JSON' : 'Import JSON'}</span>
+                    </button>
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="application/json,.json"
+                        onChange={handleImportBackup}
+                        style={{ display: 'none' }}
+                    />
+                </div>
+                {backupStatus && (
+                    <div style={{ marginTop: '0.4rem', fontSize: '0.76rem', color: 'var(--primary-color)', fontWeight: 600 }}>
+                        {backupStatus}
+                    </div>
+                )}
             </div>
 
             <h3 style={{ marginBottom: '0.4rem' }}>{isTC ? '關於' : 'About'}</h3>

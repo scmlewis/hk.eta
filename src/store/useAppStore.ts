@@ -11,6 +11,12 @@ export type FontSize = 'small' | 'default' | 'large';
 
 export type ThemeMode = 'dark' | 'light' | 'auto';
 
+export type EtaFormat = 'relative' | 'clock' | 'both';
+
+export type KeypadLayout = 'phone' | 'calc';
+
+export type NearbyRadiusKm = 0.1 | 0.25 | 0.5 | 1;
+
 export type FavGroup = 'ALL' | 'MORNING' | 'HOME';
 
 export interface RecentItem {
@@ -126,9 +132,14 @@ interface AppState {
     language: 'EN' | 'TC';
     fontSize: FontSize;
     theme: ThemeMode;
+    etaFormat: EtaFormat;
+    keypadLayout: KeypadLayout;
+    nearbyRadiusKm: NearbyRadiusKm;
+    autoCommuteGroup: boolean;
     searchQuery: string;
     selectedStation: Station | null;
     selectedBusRoute: ActiveBusRoute | null;
+    pinnedStop: Station | null;
     returnAnchorGroupKey: string | null;
     favoriteStations: Station[];
     favoriteGroups: Record<string, Exclude<FavGroup, 'ALL'>>;
@@ -144,13 +155,22 @@ interface AppState {
     setLanguage: (lang: 'EN' | 'TC') => void;
     setFontSize: (size: FontSize) => void;
     setTheme: (theme: ThemeMode) => void;
+    setEtaFormat: (format: EtaFormat) => void;
+    setKeypadLayout: (layout: KeypadLayout) => void;
+    setNearbyRadiusKm: (radius: NearbyRadiusKm) => void;
+    setAutoCommuteGroup: (enabled: boolean) => void;
     setSearchQuery: (query: string) => void;
     setIsKeypadOpen: (open: boolean) => void;
     setSelectedStation: (station: Station | null) => void;
     setSelectedBusRoute: (route: ActiveBusRoute | null) => void;
+    setPinnedStop: (station: Station | null) => void;
     setReturnAnchorGroupKey: (groupKey: string | null) => void;
     toggleFavorite: (station: Station) => void;
     setFavoriteGroup: (station: Station, group: Exclude<FavGroup, 'ALL'> | null) => void;
+    importUserData: (data: {
+        favoriteStations?: Station[];
+        favoriteGroups?: Record<string, Exclude<FavGroup, 'ALL'>>;
+    }) => void;
     addRecentItem: (item: Omit<RecentItem, 'timestamp'>) => void;
     clearRecentItems: () => void;
     setNearbyStations: (stations: NearbyStationGroups | null) => void;
@@ -180,9 +200,14 @@ export const useAppStore = create<AppState>()(
             language: 'EN',
             fontSize: 'default',
             theme: 'dark',
+            etaFormat: 'relative',
+            keypadLayout: 'phone',
+            nearbyRadiusKm: 0.5,
+            autoCommuteGroup: true,
             searchQuery: '',
             selectedStation: null,
             selectedBusRoute: null,
+            pinnedStop: null,
             returnAnchorGroupKey: null,
             favoriteStations: [],
             favoriteGroups: {},
@@ -212,8 +237,13 @@ export const useAppStore = create<AppState>()(
             setLanguage: (lang) => set({ language: lang }),
             setFontSize: (size) => set({ fontSize: size }),
             setTheme: (theme) => set({ theme }),
+            setEtaFormat: (etaFormat) => set({ etaFormat }),
+            setKeypadLayout: (keypadLayout) => set({ keypadLayout }),
+            setNearbyRadiusKm: (nearbyRadiusKm) => set({ nearbyRadiusKm }),
+            setAutoCommuteGroup: (autoCommuteGroup) => set({ autoCommuteGroup }),
             setSearchQuery: (query) => set({ searchQuery: query }),
             setIsKeypadOpen: (open) => set({ isKeypadOpen: open }),
+            setPinnedStop: (pinnedStop) => set({ pinnedStop }),
             setSelectedStation: (station) => set((state) => {
                 if (!station) {
                     return { selectedStation: null };
@@ -281,6 +311,25 @@ export const useAppStore = create<AppState>()(
                 else nextGroups[key] = group;
                 return { favoriteGroups: nextGroups };
             }),
+            importUserData: (data) => set((state) => {
+                const seen = new Set(state.favoriteStations.map(getStationFavoriteKey));
+                const mergedFavs = [...state.favoriteStations];
+                if (Array.isArray(data.favoriteStations)) {
+                    for (const s of data.favoriteStations) {
+                        if (!s || typeof s !== 'object' || !s.id || !s.mode) continue;
+                        const k = getStationFavoriteKey(s);
+                        if (!seen.has(k)) {
+                            seen.add(k);
+                            mergedFavs.push(s);
+                        }
+                    }
+                }
+                const mergedGroups = {
+                    ...state.favoriteGroups,
+                    ...(data.favoriteGroups && typeof data.favoriteGroups === 'object' ? data.favoriteGroups : {}),
+                };
+                return { favoriteStations: mergedFavs, favoriteGroups: mergedGroups };
+            }),
             addRecentItem: (item) => set((state) => {
                 const filtered = state.recentItems.filter((r) => r.id !== item.id);
                 return {
@@ -305,6 +354,10 @@ export const useAppStore = create<AppState>()(
                 language: state.language,
                 fontSize: state.fontSize,
                 theme: state.theme,
+                etaFormat: state.etaFormat,
+                keypadLayout: state.keypadLayout,
+                nearbyRadiusKm: state.nearbyRadiusKm,
+                autoCommuteGroup: state.autoCommuteGroup,
                 favoriteStations: state.favoriteStations,
                 favoriteGroups: state.favoriteGroups,
                 recentItems: state.recentItems,
