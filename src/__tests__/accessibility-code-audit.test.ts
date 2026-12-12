@@ -224,11 +224,11 @@ describe('Accessibility Code Audit', () => {
     // Test 13: Geolocation Permissions
     describe('User Permission Handling', () => {
         it('Geolocation requests are user-initiated', async () => {
-            const floatingGeoModule = await import('../components/FloatingGeoButton');
-            const floatingGeoSource = floatingGeoModule.default.toString();
+            const nearbyViewModule = await import('../components/NearbyView');
+            const nearbyViewSource = nearbyViewModule.default.toString();
             
-            // Should have geolocation-based location button
-            expect(floatingGeoSource).toContain('getCurrentPosition');
+            // Should have geolocation-based location request in NearbyView
+            expect(nearbyViewSource).toContain('getCurrentPosition');
         });
     });
 

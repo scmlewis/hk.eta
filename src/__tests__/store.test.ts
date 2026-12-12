@@ -19,9 +19,10 @@ beforeEach(() => {
     returnAnchorGroupKey: null,
     favoriteStations: [],
     nearbyStations: null,
+    nearbyBusRoutes: [],
+    lastNearbyCoords: null,
     isLocating: false,
-    locationError: null,
-    isBottomSheetOpen: false
+    locationError: null
   });
 });
 
@@ -73,7 +74,7 @@ describe('useAppStore geolocation flows', () => {
     expect(s.isLocating).toBe(false);
   });
 
-  it('sets nearby stations and opens bottom sheet', () => {
+  it('sets nearby stations and clears isLocating', () => {
     const mockStations = {
       MTR: [
         { id: 'ADM', name: 'Admiralty', distanceKm: 0.2 }
@@ -82,17 +83,15 @@ describe('useAppStore geolocation flows', () => {
       BUS: []
     } as any;
 
-    const { setNearbyStations, setIsBottomSheetOpen } = useAppStore.getState();
+    const { setNearbyStations } = useAppStore.getState();
     setNearbyStations(mockStations);
-    setIsBottomSheetOpen(true);
 
     const s = useAppStore.getState();
     expect(s.nearbyStations).toEqual(mockStations);
-    expect(s.isBottomSheetOpen).toBe(true);
     expect(s.isLocating).toBe(false);
   });
 
-  it('clears nearby stations and closes bottom sheet', () => {
+  it('clears nearby stations and nearby bus routes', () => {
     const mockStations = {
       MTR: [{ id: 'ADM', name: 'Admiralty', distanceKm: 0.2 }],
       LRT: [],
@@ -101,30 +100,19 @@ describe('useAppStore geolocation flows', () => {
 
     useAppStore.setState({
       nearbyStations: mockStations,
-      isBottomSheetOpen: true,
+      nearbyBusRoutes: [{ mode: 'KMB', route: '1A' } as any],
+      lastNearbyCoords: { lat: 22.3, lng: 114.17 },
       locationError: 'test error'
     });
 
-    const { clearNearbyStations, setIsBottomSheetOpen } = useAppStore.getState();
+    const { clearNearbyStations } = useAppStore.getState();
     clearNearbyStations();
-    setIsBottomSheetOpen(false);
 
     const s = useAppStore.getState();
     expect(s.nearbyStations).toBeNull();
+    expect(s.nearbyBusRoutes).toEqual([]);
+    expect(s.lastNearbyCoords).toBeNull();
     expect(s.locationError).toBeNull();
-    expect(s.isBottomSheetOpen).toBe(false);
-  });
-
-  it('toggles bottom sheet open/close', () => {
-    const { setIsBottomSheetOpen } = useAppStore.getState();
-    
-    setIsBottomSheetOpen(true);
-    let s = useAppStore.getState();
-    expect(s.isBottomSheetOpen).toBe(true);
-
-    setIsBottomSheetOpen(false);
-    s = useAppStore.getState();
-    expect(s.isBottomSheetOpen).toBe(false);
   });
 
   it('clears geolocation state when changing tabs', () => {
@@ -136,9 +124,9 @@ describe('useAppStore geolocation flows', () => {
 
     useAppStore.setState({
       nearbyStations: mockStations,
-      isBottomSheetOpen: true,
+      nearbyBusRoutes: [{ mode: 'KMB', route: '1A' } as any],
       locationError: 'test',
-      currentTab: 'TRANSIT'
+      currentTab: 'NEARBY'
     });
 
     const { setTab } = useAppStore.getState();
@@ -147,12 +135,13 @@ describe('useAppStore geolocation flows', () => {
     const s = useAppStore.getState();
     expect(s.currentTab).toBe('FAV');
     expect(s.nearbyStations).toBeNull();
+    expect(s.nearbyBusRoutes).toEqual([]);
     expect(s.locationError).toBeNull();
   });
 
   it('stores geolocation state separately from persisted state', () => {
-    // nearbyStations, isLocating, locationError, isBottomSheetOpen should not be persisted
-    const { setNearbyStations, setLocationError, setIsBottomSheetOpen } = useAppStore.getState();
+    // nearbyStations, nearbyBusRoutes, isLocating, locationError should not be persisted
+    const { setNearbyStations, setLocationError } = useAppStore.getState();
     
     setNearbyStations({
       MTR: [],
@@ -160,13 +149,11 @@ describe('useAppStore geolocation flows', () => {
       BUS: []
     } as any);
     setLocationError('test error');
-    setIsBottomSheetOpen(true);
 
     const s = useAppStore.getState();
     // These states should exist in memory
     expect(s.nearbyStations).not.toBeNull();
     expect(s.locationError).not.toBeNull();
-    expect(s.isBottomSheetOpen).toBe(true);
 
     // But they should not be included in the persisted subset
     // (This is verified by the partialize function in the store)

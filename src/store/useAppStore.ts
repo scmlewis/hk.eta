@@ -152,7 +152,6 @@ interface AppState {
     lastNearbyCoords: { lat: number; lng: number } | null;
     isLocating: boolean;
     locationError: string | null;
-    isBottomSheetOpen: boolean;
     setTab: (tab: TabId) => void;
     setModeFilter: (mode: ModeFilter) => void;
     setLanguage: (lang: 'EN' | 'TC') => void;
@@ -182,7 +181,6 @@ interface AppState {
     setIsLocating: (locating: boolean) => void;
     setLocationError: (error: string | null) => void;
     clearNearbyStations: () => void;
-    setIsBottomSheetOpen: (open: boolean) => void;
 }
 
 // Seamlessly preserve saved favorites/preferences when migrating from Train.ETA to HK.ETA
@@ -223,7 +221,6 @@ export const useAppStore = create<AppState>()(
             lastNearbyCoords: null,
             isLocating: false,
             locationError: null,
-            isBottomSheetOpen: false,
             setTab: (tab) => set((state) => ({
                 currentTab: tab,
                 searchQuery: '',
@@ -352,7 +349,6 @@ export const useAppStore = create<AppState>()(
             setIsLocating: (locating) => set({ isLocating: locating, locationError: null }),
             setLocationError: (error) => set({ locationError: error, isLocating: false }),
             clearNearbyStations: () => set({ nearbyStations: null, nearbyBusRoutes: [], lastNearbyCoords: null, locationError: null }),
-            setIsBottomSheetOpen: (open) => set({ isBottomSheetOpen: open }),
         }),
         {
             name: 'hk-eta-storage',

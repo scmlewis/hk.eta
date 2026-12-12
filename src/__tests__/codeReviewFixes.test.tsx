@@ -14,7 +14,6 @@ import { findNearestStations } from '../utils/geolocation';
 import { migratePersistedState, useAppStore } from '../store/useAppStore';
 import EtaDisplay from '../components/EtaDisplay';
 import StationList from '../components/StationPicker';
-import NearbyStationsSheet from '../components/NearbyStationsSheet';
 
 describe('Code review regression fixes', () => {
     beforeEach(() => {
@@ -30,7 +29,6 @@ describe('Code review regression fixes', () => {
             nearbyStations: null,
             isLocating: false,
             locationError: null,
-            isBottomSheetOpen: false,
         });
     });
 
@@ -223,23 +221,6 @@ describe('Code review regression fixes', () => {
             const selected = useAppStore.getState().selectedStation;
             expect(selected?.name).toBe('Whampoa');
             expect(selected?.nameTc).toBe('黃埔');
-        });
-    });
-
-    describe('NearbyStationsSheet empty state & Escape key', () => {
-        it('shows an empty-state message when no stations are within 3 km and closes on Escape', () => {
-            useAppStore.setState({
-                isBottomSheetOpen: true,
-                nearbyStations: { MTR: [], LRT: [], BUS: [] },
-                language: 'EN',
-            });
-
-            render(<NearbyStationsSheet />);
-            expect(screen.getByRole('dialog')).toBeInTheDocument();
-            expect(screen.getByText('No stations within 3 km')).toBeInTheDocument();
-
-            fireEvent.keyDown(window, { key: 'Escape' });
-            expect(useAppStore.getState().isBottomSheetOpen).toBe(false);
         });
     });
 });

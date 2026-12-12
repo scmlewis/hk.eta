@@ -465,38 +465,6 @@ button,
   .station-row:active {
     transform: none;
   }
-
-  .floating-geo-button:not(:disabled):hover {
-    transform: none;
-  }
-}
-
-/* Floating Action Button (FAB) for Geolocation */
-.floating-geo-button {
-  position: fixed;
-  bottom: calc(6.5rem + env(safe-area-inset-bottom));
-  right: calc(1rem + env(safe-area-inset-right));
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  z-index: 999;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-
-.floating-geo-button:not(:disabled):hover {
-  transform: scale(1.1);
-}
-
-.floating-geo-button:disabled {
-  cursor: not-allowed;
 }
 
 /* Bottom Sheet Animations */

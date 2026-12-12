@@ -45,10 +45,9 @@ interface SectionProps {
     isTC: boolean;
     onSelect: (s: NearbyStation) => void;
     isLast: boolean;
-    onStationSelected: () => void;
 }
 
-function ModeSection({ mode, entries, isTC, onSelect, isLast, onStationSelected }: SectionProps) {
+function ModeSection({ mode, entries, isTC, onSelect, isLast }: SectionProps) {
     if (entries.length === 0) return null;
 
     const meta = OPERATORS[mode];
@@ -82,10 +81,7 @@ function ModeSection({ mode, entries, isTC, onSelect, isLast, onStationSelected 
                     <button
                         key={`${station.mode}:${station.id}:${index}`}
                         type="button"
-                        onClick={() => {
-                            onSelect(station);
-                            onStationSelected();
-                        }}
+                        onClick={() => onSelect(station)}
                         style={{
                             width: '100%',
                             display: 'flex',
@@ -143,7 +139,7 @@ function ModeSection({ mode, entries, isTC, onSelect, isLast, onStationSelected 
 }
 
 export default function NearbyStations({ stations, filterMode = 'ALL' }: Props) {
-    const { language, setSelectedStation, setIsBottomSheetOpen } = useAppStore();
+    const { language, setSelectedStation } = useAppStore();
     const isTC = language === 'TC';
 
     const modesToShow = filterMode === 'ALL' ? OPERATOR_ORDER : [filterMode];
@@ -154,8 +150,8 @@ export default function NearbyStations({ stations, filterMode = 'ALL' }: Props) 
         <div style={{
             margin: '0 0 0.75rem 0',
             borderRadius: '14px',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'var(--surface-card)',
+            border: '1px solid var(--border-color)',
             overflow: 'hidden',
         }}>
             {/* Header row */}
@@ -164,7 +160,7 @@ export default function NearbyStations({ stations, filterMode = 'ALL' }: Props) 
                 alignItems: 'center',
                 gap: '0.4rem',
                 padding: '0.6rem 0.9rem 0.5rem',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                borderBottom: '1px solid var(--border-color)',
                 color: 'var(--text-muted)',
                 fontSize: '0.78rem',
                 fontWeight: 600,
@@ -183,7 +179,6 @@ export default function NearbyStations({ stations, filterMode = 'ALL' }: Props) 
                     entries={stations[mode] ?? []}
                     isTC={isTC}
                     onSelect={setSelectedStation}
-                    onStationSelected={() => setIsBottomSheetOpen(false)}
                     isLast={i === activeModes.length - 1}
                 />
             ))}

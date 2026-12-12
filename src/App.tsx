@@ -6,8 +6,6 @@ import StationPicker from './components/StationPicker';
 import BusRouteView from './components/BusRouteView';
 import NearbyView from './components/NearbyView';
 import About from './components/About';
-import FloatingGeoButton from './components/FloatingGeoButton';
-import NearbyStationsSheet from './components/NearbyStationsSheet';
 import RouteKeypad from './components/RouteKeypad';
 import PinnedEtaBar from './components/PinnedEtaBar';
 import SEO from './components/SEO';
@@ -129,8 +127,6 @@ function App() {
         {renderContent()}
       </main>
       {isKeypadOpen && !selectedStation && !selectedBusRoute && currentTab === 'TRANSIT' && <RouteKeypad />}
-      <FloatingGeoButton />
-      <NearbyStationsSheet />
       <BottomNav />
     </HelmetProvider>
   )

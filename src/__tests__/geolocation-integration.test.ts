@@ -44,9 +44,10 @@ describe('Geolocation Feature Integration Tests', () => {
             returnAnchorGroupKey: null,
             favoriteStations: [],
             nearbyStations: null,
+            nearbyBusRoutes: [],
+            lastNearbyCoords: null,
             isLocating: false,
             locationError: null,
-            isBottomSheetOpen: false,
         });
     });
 
@@ -73,7 +74,7 @@ describe('Geolocation Feature Integration Tests', () => {
             );
 
             // Simulate the geolocation flow
-            const { setIsLocating, setNearbyStations, setIsBottomSheetOpen } =
+            const { setIsLocating, setNearbyStations } =
                 useAppStore.getState();
 
             setIsLocating(true);
@@ -92,11 +93,9 @@ describe('Geolocation Feature Integration Tests', () => {
             const results = findNearestStations(position.latitude, position.longitude);
 
             setNearbyStations(results);
-            setIsBottomSheetOpen(true);
 
             state = useAppStore.getState();
             expect(state.nearbyStations).toBeDefined();
-            expect(state.isBottomSheetOpen).toBe(true);
             expect(state.isLocating).toBe(false);
             expect(state.locationError).toBeNull();
         });
@@ -144,7 +143,7 @@ describe('Geolocation Feature Integration Tests', () => {
             expect(state.isLocating).toBe(false);
         });
 
-        it('clears nearby stations when closing bottom sheet', () => {
+        it('clears nearby stations and bus routes when calling clearNearbyStations', () => {
             const mockStations = {
                 MTR: [
                     {
@@ -164,58 +163,35 @@ describe('Geolocation Feature Integration Tests', () => {
 
             useAppStore.setState({
                 nearbyStations: mockStations,
-                isBottomSheetOpen: true,
+                nearbyBusRoutes: [{ mode: 'KMB', route: '1A' } as any],
             });
 
             let state = useAppStore.getState();
-            expect(state.isBottomSheetOpen).toBe(true);
             expect(state.nearbyStations).not.toBeNull();
+            expect(state.nearbyBusRoutes).toHaveLength(1);
 
-            const { clearNearbyStations, setIsBottomSheetOpen } = useAppStore.getState();
-            setIsBottomSheetOpen(false);
+            const { clearNearbyStations } = useAppStore.getState();
             clearNearbyStations();
 
             state = useAppStore.getState();
-            expect(state.isBottomSheetOpen).toBe(false);
             expect(state.nearbyStations).toBeNull();
+            expect(state.nearbyBusRoutes).toEqual([]);
             expect(state.locationError).toBeNull();
         });
 
-        it('closes bottom sheet automatically when selecting a station', () => {
-            const mockStations = {
-                MTR: [
-                    {
-                        id: 'ADM',
-                        name: 'Admiralty',
-                        nameTc: '金鐘',
-                        line: 'TWL',
-                        mode: 'MTR' as const,
-                        lat: 22.2793,
-                        lng: 114.165,
-                        distanceKm: 0.2,
-                    },
-                ],
-                LRT: [],
-                BUS: [],
-            };
-
+        it('keeps nearby bus routes when opening and closing a bus route detail', () => {
             useAppStore.setState({
-                nearbyStations: mockStations,
-                isBottomSheetOpen: true,
+                currentTab: 'NEARBY',
+                nearbyBusRoutes: [{ mode: 'KMB', route: '1A' } as any],
             });
 
-            const station = {
-                id: 'ADM',
-                name: 'Admiralty',
-                nameTc: '金鐘',
-                mode: 'MTR' as const,
-            };
-
-            const { setSelectedStation } = useAppStore.getState();
-            setSelectedStation(station);
+            const { setSelectedBusRoute } = useAppStore.getState();
+            setSelectedBusRoute({ mode: 'KMB', route: '1A', bound: 'O' });
+            setSelectedBusRoute(null);
 
             const state = useAppStore.getState();
-            expect(state.selectedStation).toEqual(station);
+            expect(state.selectedBusRoute).toBeNull();
+            expect(state.nearbyBusRoutes).toHaveLength(1);
         });
 
         it('resets geolocation state when changing tabs', () => {
@@ -238,9 +214,9 @@ describe('Geolocation Feature Integration Tests', () => {
 
             useAppStore.setState({
                 nearbyStations: mockStations,
-                isBottomSheetOpen: true,
+                nearbyBusRoutes: [{ mode: 'KMB', route: '1A' } as any],
                 locationError: null,
-                currentTab: 'TRANSIT',
+                currentTab: 'NEARBY',
             });
 
             const { setTab } = useAppStore.getState();
@@ -249,6 +225,7 @@ describe('Geolocation Feature Integration Tests', () => {
             const state = useAppStore.getState();
             expect(state.currentTab).toBe('FAV');
             expect(state.nearbyStations).toBeNull();
+            expect(state.nearbyBusRoutes).toEqual([]);
             expect(state.locationError).toBeNull();
         });
 
@@ -302,16 +279,6 @@ describe('Geolocation Feature Integration Tests', () => {
             // State exists in memory but should not be in localStorage
             expect(state.nearbyStations).toBeDefined();
             expect(state.isLocating).toBe(true);
-        });
-
-        it('does not persist isBottomSheetOpen', () => {
-            useAppStore.setState({
-                isBottomSheetOpen: true,
-            });
-
-            const state = useAppStore.getState();
-            expect(state.isBottomSheetOpen).toBe(true);
-            // But it's not in the persisted subset
         });
 
         it('persists only user preferences and favorites', () => {
@@ -389,7 +356,6 @@ describe('Geolocation Feature Integration Tests', () => {
 
             useAppStore.setState({
                 nearbyStations: mockStations,
-                isBottomSheetOpen: true,
             });
 
             const state = useAppStore.getState();
