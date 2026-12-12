@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Station, TransportMode } from '../types/eta';
 import type { NearbyStationGroups } from '../utils/geolocation';
+import type { NearbyBusRouteItem } from '../services/nearbyBusRoutes';
 
 export type TabId = 'TRANSIT' | 'NEARBY' | 'FAV' | 'SETTINGS';
 
@@ -147,6 +148,8 @@ interface AppState {
     // Ephemeral UI & Geolocation state (not persisted)
     isKeypadOpen: boolean;
     nearbyStations: NearbyStationGroups | null;
+    nearbyBusRoutes: NearbyBusRouteItem[];
+    lastNearbyCoords: { lat: number; lng: number } | null;
     isLocating: boolean;
     locationError: string | null;
     isBottomSheetOpen: boolean;
@@ -174,6 +177,8 @@ interface AppState {
     addRecentItem: (item: Omit<RecentItem, 'timestamp'>) => void;
     clearRecentItems: () => void;
     setNearbyStations: (stations: NearbyStationGroups | null) => void;
+    setNearbyBusRoutes: (routes: NearbyBusRouteItem[]) => void;
+    setLastNearbyCoords: (coords: { lat: number; lng: number } | null) => void;
     setIsLocating: (locating: boolean) => void;
     setLocationError: (error: string | null) => void;
     clearNearbyStations: () => void;
@@ -214,6 +219,8 @@ export const useAppStore = create<AppState>()(
             recentItems: [],
             isKeypadOpen: false,
             nearbyStations: null,
+            nearbyBusRoutes: [],
+            lastNearbyCoords: null,
             isLocating: false,
             locationError: null,
             isBottomSheetOpen: false,
@@ -225,6 +232,8 @@ export const useAppStore = create<AppState>()(
                 isKeypadOpen: false,
                 returnAnchorGroupKey: null,
                 nearbyStations: tab === 'NEARBY' ? state.nearbyStations : null,
+                nearbyBusRoutes: tab === 'NEARBY' ? state.nearbyBusRoutes : [],
+                lastNearbyCoords: tab === 'NEARBY' ? state.lastNearbyCoords : null,
                 locationError: null,
             })),
             setModeFilter: (mode) => set({
@@ -338,9 +347,11 @@ export const useAppStore = create<AppState>()(
             }),
             clearRecentItems: () => set({ recentItems: [] }),
             setNearbyStations: (stations) => set({ nearbyStations: stations, isLocating: false, locationError: null }),
+            setNearbyBusRoutes: (nearbyBusRoutes) => set({ nearbyBusRoutes }),
+            setLastNearbyCoords: (lastNearbyCoords) => set({ lastNearbyCoords }),
             setIsLocating: (locating) => set({ isLocating: locating, locationError: null }),
             setLocationError: (error) => set({ locationError: error, isLocating: false }),
-            clearNearbyStations: () => set({ nearbyStations: null, locationError: null }),
+            clearNearbyStations: () => set({ nearbyStations: null, nearbyBusRoutes: [], lastNearbyCoords: null, locationError: null }),
             setIsBottomSheetOpen: (open) => set({ isBottomSheetOpen: open }),
         }),
         {

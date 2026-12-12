@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bus } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
@@ -33,6 +33,7 @@ function formatEtaPill(eta: ETA, isTC: boolean): { text: string; urgent: boolean
 
 export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
     const { language, etaFormat, setSelectedBusRoute } = useAppStore();
+    const [showOffHours, setShowOffHours] = useState(false);
     const isTC = language === 'TC';
 
     // Collect unique KMB physical stops & unique MTR Bus routes for batch live ETA fetch
@@ -44,7 +45,7 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
             if (!seen.has(item.stopId)) {
                 seen.add(item.stopId);
                 ids.push(item.stopId);
-                if (ids.length >= 8) break;
+                if (ids.length >= 16) break;
             }
         }
         return ids;
@@ -58,7 +59,7 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
             if (!seen.has(item.route)) {
                 seen.add(item.route);
                 routes.push(item.route);
-                if (routes.length >= 8) break;
+                if (routes.length >= 12) break;
             }
         }
         return routes;
@@ -73,11 +74,18 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
             if (!seen.has(key)) {
                 seen.add(key);
                 list.push({ stopId: item.stopId, route: item.route, bound: item.bound });
-                if (list.length >= 10) break;
+                if (list.length >= 16) break;
             }
         }
         return list;
     }, [items]);
+
+    const queriedKmbStopSet = useMemo(() => new Set(uniqueKmbStopIds), [uniqueKmbStopIds]);
+    const queriedMtrRouteSet = useMemo(() => new Set(uniqueMtrBusRoutes), [uniqueMtrBusRoutes]);
+    const queriedCtbKeySet = useMemo(
+        () => new Set(ctbTargets.map((t) => `CTB_${t.stopId}_${t.route.toUpperCase()}_${t.bound ?? ''}`)),
+        [ctbTargets]
+    );
 
     const ctbTargetKey = useMemo(
         () => ctbTargets.map((t) => `${t.stopId}:${t.route}:${t.bound ?? ''}`).join(','),
@@ -146,14 +154,49 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
         staleTime: QUERY_CONFIG.STALE_TIME,
     });
 
+    const { visibleItems, offHoursCount } = useMemo(() => {
+        if (isLoading || !etasByStopRoute) {
+            return { visibleItems: items, offHoursCount: 0 };
+        }
+        let offCount = 0;
+        const active: NearbyBusRouteItem[] = [];
+        for (const item of items) {
+            const isMtrBus = item.mode === 'BUS';
+            const isCtb = item.mode === 'CTB';
+            const liveKey = isMtrBus
+                ? `BUS_${normalizeStopId(item.stopId)}_${item.route.toUpperCase()}`
+                : isCtb
+                    ? `CTB_${item.stopId}_${item.route.toUpperCase()}_${item.bound ?? ''}`
+                    : `KMB_${item.stopId}_${item.route.toUpperCase()}`;
+
+            const wasQueried = isMtrBus
+                ? queriedMtrRouteSet.has(item.route)
+                : isCtb
+                    ? queriedCtbKeySet.has(liveKey)
+                    : queriedKmbStopSet.has(item.stopId);
+
+            const hasUpcoming = (etasByStopRoute[liveKey] ?? []).some(
+                (e) => typeof e.ttiMinutes === 'number' || Boolean(e.time)
+            );
+
+            if (wasQueried && !hasUpcoming) {
+                offCount += 1;
+                if (showOffHours) active.push(item);
+            } else {
+                active.push(item);
+            }
+        }
+        return { visibleItems: active, offHoursCount: offCount };
+    }, [items, isLoading, etasByStopRoute, queriedKmbStopSet, queriedMtrRouteSet, queriedCtbKeySet, showOffHours]);
+
     if (items.length === 0) return null;
 
     return (
         <div
             style={{
                 borderRadius: '14px',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-card)',
+                border: '1px solid var(--border-color)',
                 overflow: 'hidden',
             }}
         >
@@ -163,21 +206,59 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: '0.5rem',
                     padding: '0.6rem 0.9rem 0.5rem',
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                    borderBottom: '1px solid var(--border-color)',
                 }}
             >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--kmb-color)', fontSize: '0.76rem', fontWeight: 700, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
                     <Bus size={14} />
                     <span>{isTC ? '附近巴士路線' : 'Nearby Bus Routes'}</span>
                 </div>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    {isTC ? `${items.length} 條路線` : `${items.length} routes`}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                        {isTC ? `${visibleItems.length} 條服務中` : `${visibleItems.length} active`}
+                    </span>
+                    {offHoursCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setShowOffHours((v) => !v)}
+                            style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '0.14rem 0.45rem',
+                                borderRadius: '999px',
+                                border: '1px solid var(--border-color)',
+                                background: showOffHours ? 'rgba(59,130,246,0.16)' : 'transparent',
+                                color: showOffHours ? 'var(--primary-color)' : 'var(--text-muted)',
+                            }}
+                        >
+                            {showOffHours
+                                ? (isTC ? '隱藏非服務' : 'Hide off-hours')
+                                : (isTC ? `+${offHoursCount} 非服務` : `+${offHoursCount} off-hours`)}
+                        </button>
+                    )}
+                </div>
             </div>
 
+            {visibleItems.length === 0 && offHoursCount > 0 && (
+                <div style={{ padding: '1.2rem 1rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                        {isTC ? '附近目前沒有正在服務的巴士路線。' : 'No nearby bus routes are currently operating.'}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => setShowOffHours(true)}
+                        className="near-me-btn"
+                        style={{ padding: '0.35rem 0.85rem', fontSize: '0.78rem' }}
+                    >
+                        {isTC ? `顯示 ${offHoursCount} 條非服務時段路線` : `Show ${offHoursCount} off-hours routes`}
+                    </button>
+                </div>
+            )}
+
             {/* Route rows */}
-            {items.map((item, idx) => {
+            {visibleItems.map((item, idx) => {
                 const isMtrBus = item.mode === 'BUS';
                 const isCtb = item.mode === 'CTB';
                 const dest = isTC ? item.destTc : formatEnglishTransitName(item.destEn);
@@ -237,7 +318,7 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                             gap: '0.65rem',
                             textAlign: 'left',
                             color: 'var(--text-color)',
-                            borderBottom: idx === items.length - 1 ? 'none' : '1px solid var(--border-color)',
+                            borderBottom: idx === visibleItems.length - 1 ? 'none' : '1px solid var(--border-color)',
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
@@ -286,7 +367,7 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                                                     ? (pill.urgent ? 'rgba(16,185,129,0.18)' : 'rgba(59,130,246,0.16)')
                                                     : 'rgba(255,255,255,0.05)',
                                                 color: i === 0
-                                                    ? (pill.urgent ? '#10b981' : '#e2e8f0')
+                                                    ? (pill.urgent ? '#10b981' : 'var(--text-color)')
                                                     : 'var(--text-muted)',
                                                 whiteSpace: 'nowrap',
                                             }}

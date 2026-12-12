@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { LocateFixed, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import { useAppStore, type NearbyRadiusKm } from '../store/useAppStore';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
@@ -12,18 +12,20 @@ export default function NearbyView() {
     const {
         language,
         nearbyStations,
+        nearbyBusRoutes,
+        lastNearbyCoords,
         nearbyRadiusKm,
         setNearbyRadiusKm,
         isLocating,
         locationError,
         setIsLocating,
         setNearbyStations,
+        setNearbyBusRoutes,
+        setLastNearbyCoords,
         setLocationError,
     } = useAppStore();
     const isTC = language === 'TC';
     const [modeFilter, setModeFilter] = useState<NearbyFilter>('ALL');
-    const [nearbyBusRoutes, setNearbyBusRoutes] = useState<NearbyBusRouteItem[]>([]);
-    const lastCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
     const locate = useCallback(async (overrideRadius?: NearbyRadiusKm) => {
         if (isLocating) return;
@@ -31,7 +33,7 @@ export default function NearbyView() {
         setIsLocating(true);
         try {
             const coords = await getCurrentPosition();
-            lastCoordsRef.current = { lat: coords.latitude, lng: coords.longitude };
+            setLastNearbyCoords({ lat: coords.latitude, lng: coords.longitude });
             const [railAndMtrBus, busRoutes] = await Promise.all([
                 Promise.resolve(findNearestStations(coords.latitude, coords.longitude, 5, null)),
                 findNearbyBusRoutes(coords.latitude, coords.longitude, radius).catch(() => [] as NearbyBusRouteItem[]),
@@ -41,17 +43,16 @@ export default function NearbyView() {
         } catch (err) {
             setLocationError(typeof err === 'string' ? err : 'Unable to get location.');
         }
-    }, [isLocating, nearbyRadiusKm, setIsLocating, setNearbyStations, setLocationError]);
+    }, [isLocating, nearbyRadiusKm, setIsLocating, setLastNearbyCoords, setNearbyStations, setNearbyBusRoutes, setLocationError]);
 
     const handleRadiusChange = useCallback((radius: NearbyRadiusKm) => {
         setNearbyRadiusKm(radius);
-        const coords = lastCoordsRef.current;
-        if (coords) {
-            void findNearbyBusRoutes(coords.lat, coords.lng, radius)
+        if (lastNearbyCoords) {
+            void findNearbyBusRoutes(lastNearbyCoords.lat, lastNearbyCoords.lng, radius)
                 .then(setNearbyBusRoutes)
                 .catch(() => setNearbyBusRoutes([]));
         }
-    }, [setNearbyRadiusKm]);
+    }, [lastNearbyCoords, setNearbyRadiusKm, setNearbyBusRoutes]);
 
     // Auto-locate once when entering Nearby tab if we don't have results or an error yet
     useEffect(() => {
