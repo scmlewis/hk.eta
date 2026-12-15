@@ -316,10 +316,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const isTC = language === 'TC';
     const op = OPERATORS[route.mode];
 
-    const [expandedStopIds, setExpandedStopIds] = useState<Set<string>>(
-        () => (route.initialStopId ? new Set([route.initialStopId]) : new Set())
-    );
-    const [activeStopId, setActiveStopId] = useState<string | null>(route.initialStopId ?? null);
+    const [expandedStopId, setExpandedStopId] = useState<string | null>(route.initialStopId ?? null);
     const [showMap, setShowMap] = useState(false);
     const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [nearestInfo, setNearestInfo] = useState<{ stopId: string; distKm: number } | null>(null);
@@ -349,34 +346,19 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         }
     };
 
-    // Reset expanded stops when route/direction changes
+    // Reset expanded stop when route/direction changes
     useEffect(() => {
-        setExpandedStopIds(route.initialStopId ? new Set([route.initialStopId]) : new Set());
-        setActiveStopId(route.initialStopId ?? null);
+        setExpandedStopId(route.initialStopId ?? null);
         setNearestInfo(null);
         setLocError(null);
     }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId, route.mtrBusDir, route.initialStopId]);
 
     const toggleStopExpanded = useCallback((stopId: string) => {
-        setExpandedStopIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(stopId)) {
-                next.delete(stopId);
-            } else {
-                next.add(stopId);
-                setActiveStopId(stopId);
-            }
-            return next;
-        });
+        setExpandedStopId((prev) => (prev === stopId ? null : stopId));
     }, []);
 
     const handleMapStopSelect = useCallback((stopId: string) => {
-        setActiveStopId(stopId);
-        setExpandedStopIds((prev) => {
-            const next = new Set(prev);
-            next.add(stopId);
-            return next;
-        });
+        setExpandedStopId(stopId);
         setTimeout(() => {
             stopRefs.current[stopId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 60);
@@ -545,12 +527,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
             if (best) {
                 setUserCoords({ lat: coords.latitude, lng: coords.longitude });
                 setNearestInfo({ stopId: best.id, distKm: bestDist });
-                setActiveStopId(best.id);
-                setExpandedStopIds((prev) => {
-                    const next = new Set(prev);
-                    next.add(best!.id);
-                    return next;
-                });
+                setExpandedStopId(best.id);
                 setTimeout(() => {
                     stopRefs.current[best!.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }, 80);
@@ -750,7 +727,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                             <RouteMap
                                 stops={stopsForMap}
                                 routeColor={op.color}
-                                activeStopId={activeStopId}
+                                activeStopId={expandedStopId}
                                 nearestStopId={nearestInfo?.stopId}
                                 userLocation={userCoords ?? lastNearbyCoords}
                                 onSelectStop={handleMapStopSelect}
@@ -783,7 +760,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
             {stops && stops.length > 0 && (
                 <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                     {stops.map((stop, idx) => {
-                        const isExpanded = expandedStopIds.has(stop.id);
+                        const isExpanded = expandedStopId === stop.id;
                         const isNearest = nearestInfo?.stopId === stop.id;
                         const isFirst = idx === 0;
                         const isLast = idx === stops.length - 1;
