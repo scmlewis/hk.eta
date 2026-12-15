@@ -8,6 +8,7 @@ import { fetchMTR, fetchLRT, fetchBus, extractBusRoute } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { fetchKmbEta, fetchKmbStopEta } from '../services/kmbApi';
 import { fetchCtbEta } from '../services/ctbApi';
+import { fetchMergedJointEta } from '../services/jointBusEta';
 import { fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbEta } from '../services/nlbApi';
 import { formatEnglishTransitName } from '../utils/text';
@@ -57,6 +58,23 @@ export default function PinnedEtaBar() {
                 return res
                     .filter((e) => normalizeStopId(e.stopId) === normalizeStopId(pinnedStop.id))
                     .slice(0, 2);
+            }
+            if (
+                pinnedStop.isJointKmbCtb &&
+                pinnedStop.line &&
+                (pinnedStop.mode === 'KMB' || pinnedStop.mode === 'CTB')
+            ) {
+                const res = await fetchMergedJointEta({
+                    primaryOperator: pinnedStop.mode,
+                    route: pinnedStop.line,
+                    bound: pinnedStop.bound ?? 'O',
+                    serviceType: pinnedStop.serviceType ?? '1',
+                    stopId: pinnedStop.id,
+                    lat: pinnedStop.lat,
+                    lng: pinnedStop.lng,
+                    lang: language,
+                });
+                return res.etas.slice(0, 2);
             }
             if (pinnedStop.mode === 'KMB') {
                 const res = pinnedStop.line
@@ -130,7 +148,8 @@ export default function PinnedEtaBar() {
                 position: 'sticky',
                 top: 'var(--app-header-height, 56px)',
                 zIndex: 450,
-                padding: '0.4rem 0.75rem 0',
+                padding: '0.4rem 0.75rem 0.2rem',
+                background: 'var(--bg-color)',
             }}
         >
             <div

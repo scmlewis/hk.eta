@@ -37,6 +37,7 @@ export interface Station {
     nlbRouteId?: string; // NLB routeId
     destEn?: string; // Route destination (EN)
     destTc?: string; // Route destination (TC)
+    isJointKmbCtb?: boolean;
     lat?: number;
     lng?: number;
     distanceKm?: number; // populated by geolocation nearby search

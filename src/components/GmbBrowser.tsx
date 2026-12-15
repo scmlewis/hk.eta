@@ -227,7 +227,7 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                     justifyContent: 'space-between',
                                     gap: '0.75rem',
                                     textAlign: 'left',
-                                    color: 'white',
+                                    color: 'var(--text-color)',
                                 }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
@@ -236,9 +236,9 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                             minWidth: '54px',
                                             padding: '0.22rem 0.45rem',
                                             borderRadius: '8px',
-                                            background: 'rgba(34, 197, 94, 0.16)',
+                                            background: 'rgba(34, 197, 94, 0.14)',
                                             border: '1px solid rgba(34, 197, 94, 0.35)',
-                                            color: '#86efac',
+                                            color: 'var(--badge-gmb-text)',
                                             fontWeight: 800,
                                             fontSize: '0.92rem',
                                             textAlign: 'center',
@@ -248,14 +248,25 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                         {item.routeCode}
                                     </span>
                                     <div style={{ minWidth: 0, flex: 1 }}>
-                                        <div style={{ fontSize: '0.92rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            {(isTC ? item.origTc : item.origEn) && (isTC ? item.destTc : item.destEn)
-                                                ? `${isTC ? item.origTc : item.origEn} ↔ ${isTC ? item.destTc : item.destEn}`
-                                                : (isTC ? `${regLabel}專線小巴 ${item.routeCode}` : `${regLabel} GMB ${item.routeCode}`)}
-                                        </div>
-                                        <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                                            {regLabel} · {isTC ? '點擊選擇方向' : 'Tap to choose direction'}
-                                        </div>
+                                        {(isTC ? item.origTc : item.origEn) && (isTC ? item.destTc : item.destEn) ? (
+                                            <>
+                                                <div style={{ fontSize: '0.92rem', fontWeight: 700, lineHeight: 1.3 }}>
+                                                    {isTC ? item.origTc : item.origEn} ↔ {isTC ? item.destTc : item.destEn}
+                                                </div>
+                                                <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                                                    {regLabel} · {isTC ? '點擊選擇方向' : 'Tap to choose direction'}
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <div style={{ fontSize: '0.92rem', fontWeight: 700 }}>
+                                                    {isTC ? `${regLabel}專線小巴 ${item.routeCode}` : `${regLabel} GMB ${item.routeCode}`}
+                                                </div>
+                                                <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                                                    {regLabel} · {isTC ? '點擊選擇方向' : 'Tap to choose direction'}
+                                                </div>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                                 {isExpanded ? <ChevronUp size={18} color="var(--text-muted)" /> : <ChevronDown size={18} color="var(--text-muted)" />}

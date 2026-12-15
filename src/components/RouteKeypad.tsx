@@ -116,11 +116,11 @@ export default function RouteKeypad() {
             className="route-keypad-dock animate-fade-in"
             style={{
                 position: 'fixed',
-                bottom: 'calc(5.85rem + env(safe-area-inset-bottom))',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: 'calc(100% - 1.5rem)',
-                maxWidth: '460px',
+                bottom: 'calc(6.75rem + env(safe-area-inset-bottom))',
+                left: '0.75rem',
+                right: '0.75rem',
+                margin: '0 auto',
+                maxWidth: '440px',
                 zIndex: 990,
                 padding: '0.55rem',
                 borderRadius: '16px',
@@ -166,7 +166,7 @@ export default function RouteKeypad() {
                 </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '0.45rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: '0.45rem' }}>
                 {/* Digits 1-9, C, 0, Backspace */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.32rem' }}>
                     {DIGITS.map((d) => {
@@ -232,10 +232,10 @@ export default function RouteKeypad() {
                 <div
                     style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(3, 1fr)',
+                        gridTemplateColumns: 'repeat(4, 1fr)',
                         gap: '0.32rem',
                         alignContent: 'start',
-                        maxHeight: '188px',
+                        maxHeight: '196px',
                         overflowY: 'auto',
                     }}
                 >
@@ -249,8 +249,8 @@ export default function RouteKeypad() {
                                 onClick={() => append(letter)}
                                 style={{
                                     ...baseKeyStyle,
-                                    height: '40px',
-                                    fontSize: '0.9rem',
+                                    height: '44px',
+                                    fontSize: '0.88rem',
                                     background: enabled ? 'rgba(59, 130, 246, 0.16)' : 'var(--keypad-key-bg)',
                                     borderColor: enabled ? 'rgba(59, 130, 246, 0.35)' : 'var(--border-color)',
                                     color: enabled ? 'var(--primary-color)' : 'var(--text-muted)',

@@ -436,6 +436,11 @@ export async function findRoutesAtStop(
         const serving = stopToRoutesIndex.get(stopId) ?? [];
         const dedup = new Map<string, StopRouteEntry>();
         for (const r of serving) {
+            // Skip alighting-only final terminus (when stopId is only the last stop of that direction)
+            const seqIds = routeStops[r.key];
+            if (seqIds && seqIds.length > 1 && seqIds[seqIds.length - 1] === stopId && seqIds[0] !== stopId) {
+                continue;
+            }
             const key = `${r.route}_${r.bound}`;
             const existing = dedup.get(key);
             if (existing && existing.serviceType === '1') continue;
@@ -468,6 +473,10 @@ export async function findRoutesAtStop(
         const serving = ctbStopToRoutesIndex.get(stopId) ?? [];
         const dedup = new Map<string, StopRouteEntry>();
         for (const { route: r, bound } of serving) {
+            const seqIds = routeStops[`${r.route}_${bound}`];
+            if (seqIds && seqIds.length > 1 && seqIds[seqIds.length - 1] === stopId && seqIds[0] !== stopId) {
+                continue;
+            }
             const key = `${r.route}_${bound}`;
             if (dedup.has(key)) continue;
             const isIn = bound === 'I';

@@ -34,10 +34,10 @@ interface UnifiedBusBrowserProps {
 }
 
 const OP_BADGE: Record<'KMB' | 'CTB' | 'NLB' | 'BUS', { en: string; tc: string; bg: string; border: string; text: string }> = {
-    KMB: { en: 'KMB', tc: '九巴', bg: 'rgba(239, 68, 68, 0.16)', border: 'rgba(239, 68, 68, 0.35)', text: '#fca5a5' },
-    CTB: { en: 'CTB', tc: '城巴', bg: 'rgba(234, 179, 8, 0.16)', border: 'rgba(234, 179, 8, 0.35)', text: '#fde047' },
-    NLB: { en: 'NLB', tc: '嶼巴', bg: 'rgba(6, 182, 212, 0.16)', border: 'rgba(6, 182, 212, 0.35)', text: '#67e8f9' },
-    BUS: { en: 'MTR Bus', tc: '港鐵巴士', bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.35)', text: '#6ee7b7' },
+    KMB: { en: 'KMB', tc: '九巴', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(239, 68, 68, 0.35)', text: 'var(--badge-kmb-text)' },
+    CTB: { en: 'CTB', tc: '城巴', bg: 'rgba(234, 179, 8, 0.16)', border: 'rgba(234, 179, 8, 0.4)', text: 'var(--badge-ctb-text)' },
+    NLB: { en: 'NLB', tc: '嶼巴', bg: 'rgba(6, 182, 212, 0.14)', border: 'rgba(6, 182, 212, 0.35)', text: 'var(--badge-nlb-text)' },
+    BUS: { en: 'MTR Bus', tc: '港鐵巴士', bg: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.35)', text: 'var(--badge-bus-text)' },
 };
 
 export default function UnifiedBusBrowser({ searchQuery, onClearSearch, compactLimit }: UnifiedBusBrowserProps) {
@@ -327,7 +327,7 @@ export default function UnifiedBusBrowser({ searchQuery, onClearSearch, compactL
                             justifyContent: 'space-between',
                             gap: '0.7rem',
                             textAlign: 'left',
-                            color: 'white',
+                            color: 'var(--text-color)',
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0, flex: 1 }}>

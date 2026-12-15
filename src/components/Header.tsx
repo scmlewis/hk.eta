@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Search, ChevronLeft, X, Grid3X3 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
@@ -5,9 +6,30 @@ import HkEtaIcon from './icons/HkEtaIcon';
 
 export default function Header() {
     const { language, setLanguage, currentTab, activeModeFilter, setSearchQuery, searchQuery, isKeypadOpen, setIsKeypadOpen, selectedStation, setSelectedStation, selectedBusRoute, setSelectedBusRoute } = useAppStore();
+    const headerRef = useRef<HTMLElement | null>(null);
     const isTC = language === 'TC';
     const isDetailView = Boolean(selectedStation || selectedBusRoute);
     const supportsKeypad = currentTab === 'TRANSIT' && activeModeFilter !== 'MTR' && activeModeFilter !== 'LRT';
+
+    // Keep --app-header-height synced accurately across Transit, Detail, Settings & resizes
+    useEffect(() => {
+        const el = headerRef.current;
+        if (!el) return;
+        const update = () => {
+            const h = Math.ceil(el.getBoundingClientRect().height);
+            if (h > 0) {
+                document.documentElement.style.setProperty('--app-header-height', `${h}px`);
+            }
+        };
+        update();
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(update);
+            ro.observe(el);
+            return () => ro.disconnect();
+        }
+        window.addEventListener('resize', update);
+        return () => window.removeEventListener('resize', update);
+    }, [isDetailView, currentTab]);
 
     const getHeaderSubtitle = (): string => {
         if (currentTab === 'NEARBY') return isTC ? '附近' : 'Nearby';
@@ -51,7 +73,7 @@ export default function Header() {
     const placeholder = getSearchPlaceholder();
 
     return (
-        <header className="app-header" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+        <header ref={headerRef} className="app-header" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     {isDetailView ? (

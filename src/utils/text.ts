@@ -16,7 +16,7 @@ export function formatEnglishTransitName(raw: string): string {
         return raw;
     }
 
-    return raw.replace(/[A-Za-z]+/g, (word) => {
+    return raw.replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g, (word) => {
         if (PRESERVED_ACRONYMS.has(word)) return word;
         return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
     });

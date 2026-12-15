@@ -257,6 +257,9 @@ export default function RouteMap({
             className={`glass-card ${isDarkTheme ? 'hk-map-dark' : ''}`}
             style={{
                 position: 'relative',
+                isolation: 'isolate',
+                zIndex: 1,
+                padding: 0,
                 height: expanded ? '380px' : '235px',
                 transition: 'height 0.2s ease',
                 overflow: 'hidden',
@@ -269,9 +272,9 @@ export default function RouteMap({
             <div
                 style={{
                     position: 'absolute',
-                    top: '8px',
-                    right: '8px',
-                    zIndex: 500,
+                    top: '10px',
+                    right: '10px',
+                    zIndex: 450,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '6px',

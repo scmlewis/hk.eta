@@ -8,6 +8,12 @@
   --header-bg: rgba(11, 15, 26, 0.84);
   --nav-bg: rgba(15, 23, 42, 0.92);
   --keypad-key-bg: rgba(255, 255, 255, 0.08);
+  --drawer-bg: rgba(0, 0, 0, 0.24);
+  --badge-kmb-text: #fca5a5;
+  --badge-ctb-text: #fde047;
+  --badge-nlb-text: #67e8f9;
+  --badge-bus-text: #6ee7b7;
+  --badge-gmb-text: #86efac;
   --text-color: #f1f5f9;
   --text-muted: #94a3b8;
   --border-color: rgba(255, 255, 255, 0.08);
@@ -27,6 +33,12 @@
   --header-bg: rgba(248, 250, 252, 0.9);
   --nav-bg: rgba(255, 255, 255, 0.95);
   --keypad-key-bg: #f1f5f9;
+  --drawer-bg: #f8fafc;
+  --badge-kmb-text: #b91c1c;
+  --badge-ctb-text: #a16207;
+  --badge-nlb-text: #0e7490;
+  --badge-bus-text: #047857;
+  --badge-gmb-text: #15803d;
   --text-color: #0f172a;
   --text-muted: #475569;
   --border-color: rgba(15, 23, 42, 0.1);
@@ -455,6 +467,21 @@ button,
 
 .hk-map-dark .leaflet-control-attribution a {
   color: #cbd5e1 !important;
+}
+
+.hk-map-dark .leaflet-bar {
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+}
+
+.hk-map-dark .leaflet-bar a {
+  background: rgba(15, 23, 42, 0.92) !important;
+  color: #f1f5f9 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.hk-map-dark .leaflet-bar a:hover {
+  background: rgba(30, 41, 59, 0.98) !important;
 }
 
 .hk-map-tooltip {

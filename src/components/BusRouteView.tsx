@@ -152,7 +152,7 @@ function InlineStopEta({
 
     if (isLoading) {
         return (
-            <div style={{ padding: '0.75rem 1rem 0.75rem 2.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.82rem', background: 'rgba(0,0,0,0.22)' }}>
+            <div style={{ padding: '0.75rem 1rem 0.75rem 2.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.82rem', background: 'var(--drawer-bg)' }}>
                 <Loader2 size={14} className="spin" />
                 <span>{isTC ? '讀取到站時間...' : 'Loading live arrivals...'}</span>
             </div>
@@ -161,7 +161,7 @@ function InlineStopEta({
 
     if (isError) {
         return (
-            <div style={{ padding: '0.7rem 1rem 0.7rem 2.75rem', color: '#fca5a5', fontSize: '0.8rem', background: 'rgba(0,0,0,0.22)' }}>
+            <div style={{ padding: '0.7rem 1rem 0.7rem 2.75rem', color: 'var(--badge-kmb-text)', fontSize: '0.8rem', background: 'var(--drawer-bg)' }}>
                 {isTC ? '暫時未能讀取到站時間' : 'Unable to load arrivals'}
             </div>
         );
@@ -170,14 +170,14 @@ function InlineStopEta({
     const etas = (data?.etas ?? []).slice(0, 4);
 
     return (
-        <div style={{ padding: '0.55rem 0.85rem 0.75rem 2.6rem', background: 'rgba(0,0,0,0.24)', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+        <div style={{ padding: '0.55rem 0.85rem 0.75rem 2.4rem', background: 'var(--drawer-bg)', borderTop: '1px solid var(--border-color)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     {data?.isMerged
-                        ? (isTC ? '九巴 · 城巴合併班次' : 'Merged KMB · CTB Arrivals')
+                        ? (isTC ? '九巴 · 城巴合併班次' : 'Merged KMB · CTB')
                         : (isTC ? '即將到站' : 'Upcoming Arrivals')}
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0 }}>
                     {onOpenAllRoutes && (
                         <button
                             type="button"
@@ -189,13 +189,14 @@ function InlineStopEta({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '0.25rem',
-                                padding: '0.18rem 0.45rem',
+                                padding: '0.2rem 0.5rem',
                                 borderRadius: '6px',
                                 border: '1px solid var(--border-color)',
                                 background: 'var(--surface-card)',
                                 color: 'var(--text-muted)',
                                 fontSize: '0.68rem',
                                 fontWeight: 700,
+                                whiteSpace: 'nowrap',
                             }}
                         >
                             <Layers size={11} />
@@ -213,13 +214,14 @@ function InlineStopEta({
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '0.22rem',
-                            padding: '0.18rem 0.45rem',
+                            padding: '0.2rem 0.5rem',
                             borderRadius: '6px',
                             border: `1px solid ${isPinned ? 'var(--primary-color)' : 'var(--border-color)'}`,
                             background: isPinned ? 'rgba(59,130,246,0.16)' : 'var(--surface-card)',
                             color: isPinned ? 'var(--primary-color)' : 'var(--text-muted)',
                             fontSize: '0.68rem',
                             fontWeight: 700,
+                            whiteSpace: 'nowrap',
                         }}
                     >
                         <Pin size={11} />
@@ -248,8 +250,8 @@ function InlineStopEta({
                     {etas.map((eta, idx) => {
                         const isFirst = idx === 0;
                         const isArriving = eta.status === 'ARRIVING' || eta.ttiMinutes === 0;
-                        const opColor = eta.operator === 'CTB' ? '#fde047' : eta.operator === 'KMB' ? '#fca5a5' : undefined;
-                        const opBg = eta.operator === 'CTB' ? 'rgba(234,179,8,0.16)' : eta.operator === 'KMB' ? 'rgba(239,68,68,0.16)' : undefined;
+                        const opColor = eta.operator === 'CTB' ? 'var(--badge-ctb-text)' : eta.operator === 'KMB' ? 'var(--badge-kmb-text)' : undefined;
+                        const opBg = eta.operator === 'CTB' ? 'rgba(234,179,8,0.16)' : eta.operator === 'KMB' ? 'rgba(239,68,68,0.14)' : undefined;
                         const opLabel = eta.operator === 'CTB' ? (isTC ? '城巴' : 'CTB') : eta.operator === 'KMB' ? (isTC ? '九巴' : 'KMB') : null;
 
                         return (
@@ -262,8 +264,8 @@ function InlineStopEta({
                                     gap: '0.5rem',
                                     padding: isFirst ? '0.42rem 0.6rem' : '0.28rem 0.6rem',
                                     borderRadius: '8px',
-                                    background: isFirst ? 'rgba(59, 130, 246, 0.09)' : 'rgba(255,255,255,0.025)',
-                                    border: isFirst ? '1px solid rgba(59, 130, 246, 0.22)' : '1px solid rgba(255,255,255,0.04)',
+                                    background: isFirst ? 'rgba(59, 130, 246, 0.1)' : 'var(--surface-card)',
+                                    border: isFirst ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid var(--border-color)',
                                 }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
@@ -575,6 +577,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         nlbRouteId: route.nlbRouteId,
         destEn: route.destEn,
         destTc: route.destTc,
+        isJointKmbCtb: route.isJointKmbCtb,
         lat: stop.lat,
         lng: stop.lng,
     });
@@ -609,45 +612,48 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     return (
         <div className="spring-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {/* Route Header Card */}
-            <div className="glass-card" style={{ padding: '0.9rem 1rem', borderLeft: `4px solid ${op.color}` }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.65rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                        <span
-                            style={{
-                                minWidth: '58px',
-                                padding: '0.32rem 0.55rem',
-                                borderRadius: '10px',
-                                background: 'rgba(255,255,255,0.06)',
-                                border: `1.5px solid ${op.color}`,
-                                color: 'var(--text-color)',
-                                fontWeight: 800,
-                                fontSize: '1.1rem',
-                                textAlign: 'center',
-                                flexShrink: 0,
-                            }}
-                        >
-                            {route.route}
-                        </span>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '1.02rem', fontWeight: 800, lineHeight: 1.25 }}>
-                                {destLabel ? (isTC ? `往 ${destLabel}` : `To ${destLabel}`) : route.route}
-                            </div>
-                            {origLabel && (
-                                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.12rem' }}>
-                                    {isTC ? `由 ${origLabel}` : `From ${origLabel}`}
-                                </div>
-                            )}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.3rem', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: op.color }}>
-                                    {isTC ? op.labelTc : op.labelEn}
-                                </span>
-                                {route.isJointKmbCtb && (
-                                    <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'rgba(234,179,8,0.15)', color: '#fde047', border: '1px solid rgba(234,179,8,0.3)' }}>
-                                        {isTC ? '聯營 · 合併班次' : 'Joint · Merged ETAs'}
-                                    </span>
-                                )}
-                            </div>
+            <div className="glass-card" style={{ padding: '0.85rem 1rem', borderLeft: `4px solid ${op.color}`, display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                {/* Row 1: Full-width route badge + destination/origin */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                    <span
+                        style={{
+                            minWidth: '58px',
+                            padding: '0.32rem 0.55rem',
+                            borderRadius: '10px',
+                            background: 'var(--surface-card)',
+                            border: `1.5px solid ${op.color}`,
+                            color: 'var(--text-color)',
+                            fontWeight: 800,
+                            fontSize: '1.1rem',
+                            textAlign: 'center',
+                            flexShrink: 0,
+                        }}
+                    >
+                        {route.route}
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: '1.02rem', fontWeight: 800, lineHeight: 1.25 }}>
+                            {destLabel ? (isTC ? `往 ${destLabel}` : `To ${destLabel}`) : route.route}
                         </div>
+                        {origLabel && (
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.12rem' }}>
+                                {isTC ? `由 ${origLabel}` : `From ${origLabel}`}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Row 2: Operator/Joint badge + compact action toolbar */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: op.color }}>
+                            {isTC ? op.labelTc : op.labelEn}
+                        </span>
+                        {route.isJointKmbCtb && (
+                            <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '5px', background: 'rgba(234,179,8,0.16)', color: 'var(--badge-ctb-text)', border: '1px solid rgba(234,179,8,0.35)', whiteSpace: 'nowrap' }}>
+                                {isTC ? '聯營 · 合併班次' : 'Joint · Merged ETAs'}
+                            </span>
+                        )}
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>

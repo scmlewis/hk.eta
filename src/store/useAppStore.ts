@@ -235,6 +235,7 @@ export const useAppStore = create<AppState>()(
             })),
             setModeFilter: (mode) => set({
                 activeModeFilter: mode,
+                searchQuery: '',
                 selectedStation: null,
                 selectedBusRoute: null,
                 isKeypadOpen: false,
