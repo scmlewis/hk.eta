@@ -2,8 +2,8 @@ name: Sync HK Transit Catalog Data
 
 on:
   schedule:
-    # Weekly on Mondays at 03:00 HKT (Sunday 19:00 UTC)
-    - cron: '0 19 * * 0'
+    # Twice weekly on Mondays & Thursdays at 03:00 HKT (Sun & Wed 19:00 UTC)
+    - cron: '0 19 * * 0,3'
   workflow_dispatch:
 
 permissions:

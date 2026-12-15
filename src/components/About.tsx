@@ -1,9 +1,54 @@
-import { useRef, useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Database, Download, RefreshCw, Upload } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useMTRLineStatus } from '../hooks/useMTRLineStatus';
 import { MTR_LINE_COLORS } from '../constants/mtrData';
+import { resetKmbCatalogCache } from '../services/kmbCatalog';
+import { resetCtbCatalogCache } from '../services/ctbApi';
+import { resetGmbCatalogCache } from '../services/gmbApi';
+import { resetNlbCatalogCache } from '../services/nlbApi';
+import { resetNearbyBusIndex } from '../services/nearbyBusRoutes';
 import type { EtaFormat, FontSize, KeypadLayout, ThemeMode } from '../store/useAppStore';
+
+interface CatalogSummary {
+    latestSyncIso: string | null;
+    kmbRoutes?: number;
+    ctbRoutes?: number;
+    gmbRoutes?: number;
+    nlbRoutes?: number;
+}
+
+async function fetchCatalogSummary(forceReload = false): Promise<CatalogSummary> {
+    const base = import.meta.env.BASE_URL || '/';
+    const prefix = `${base.endsWith('/') ? base : `${base}/`}data/`;
+    const fetchOpts: RequestInit = forceReload ? { cache: 'reload' } : {};
+    const load = async (path: string) => {
+        try {
+            const res = await fetch(`${prefix}${path}`, fetchOpts);
+            if (!res.ok) return null;
+            return await res.json();
+        } catch {
+            return null;
+        }
+    };
+    const [kmb, ctb, gmb, nlb] = await Promise.all([
+        load('kmb/meta.json'),
+        load('ctb/meta.json'),
+        load('gmb/meta.json'),
+        load('nlb/meta.json'),
+    ]);
+    const timestamps = [kmb?.generatedAt, ctb?.generatedAt, gmb?.generatedAt, nlb?.generatedAt]
+        .filter((t): t is string => typeof t === 'string')
+        .sort();
+    return {
+        latestSyncIso: timestamps.length > 0 ? timestamps[timestamps.length - 1] : null,
+        kmbRoutes: typeof kmb?.routeCount === 'number' ? kmb.routeCount : undefined,
+        ctbRoutes: typeof ctb?.routeCount === 'number' ? ctb.routeCount : undefined,
+        gmbRoutes: typeof gmb?.routeCount === 'number' ? gmb.routeCount : undefined,
+        nlbRoutes: typeof nlb?.routeCount === 'number' ? nlb.routeCount : undefined,
+    };
+}
 
 const MTR_LINE_NAMES: Record<string, { en: string; tc: string }> = {
     TCL: { en: 'Tung Chung', tc: '東涌' },
@@ -45,9 +90,59 @@ export default function About() {
         importUserData,
     } = useAppStore();
     const isTC = language === 'TC';
+    const queryClient = useQueryClient();
     const { statusMap, isLoading: statusLoading } = useMTRLineStatus();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [backupStatus, setBackupStatus] = useState<string | null>(null);
+    const [catalogSummary, setCatalogSummary] = useState<CatalogSummary | null>(null);
+    const [isRefreshingData, setIsRefreshingData] = useState(false);
+    const [dataRefreshMsg, setDataRefreshMsg] = useState<string | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        fetchCatalogSummary(false).then((summary) => {
+            if (!cancelled) setCatalogSummary(summary);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const handleRefreshCatalogs = async () => {
+        if (isRefreshingData) return;
+        setIsRefreshingData(true);
+        setDataRefreshMsg(null);
+        try {
+            if (typeof caches !== 'undefined') {
+                await caches.delete('transit-catalog-cache');
+            }
+            resetKmbCatalogCache();
+            resetCtbCatalogCache();
+            resetGmbCatalogCache();
+            resetNlbCatalogCache();
+            resetNearbyBusIndex();
+            await queryClient.invalidateQueries({ queryKey: ['catalog'] });
+            const fresh = await fetchCatalogSummary(true);
+            setCatalogSummary(fresh);
+            setDataRefreshMsg(isTC ? '已清除快取並更新最新路線資料' : 'Catalog cache cleared & refreshed');
+        } catch {
+            setDataRefreshMsg(isTC ? '更新失敗，請稍後再試' : 'Refresh failed, please try again');
+        } finally {
+            setIsRefreshingData(false);
+        }
+    };
+
+    const formattedSyncDate = catalogSummary?.latestSyncIso
+        ? new Date(catalogSummary.latestSyncIso).toLocaleString(isTC ? 'zh-HK' : 'en-GB', {
+            timeZone: 'Asia/Hong_Kong',
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        })
+        : null;
 
     const handleExportBackup = () => {
         const payload = {
@@ -425,6 +520,68 @@ export default function About() {
                         {backupStatus}
                     </div>
                 )}
+            </div>
+
+            {/* Transit Catalog Data Freshness & Manual Refresh */}
+            <div style={{ marginBottom: '1.35rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    {isTC ? '路線資料庫狀態' : 'Transit Catalog Data'}
+                </label>
+                <div
+                    style={{
+                        padding: '0.7rem 0.85rem',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--surface-card)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.55rem',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                            <Database size={15} style={{ color: 'var(--primary-color)', flexShrink: 0 }} />
+                            <div style={{ fontSize: '0.8rem', color: 'var(--text-color)', fontWeight: 600 }}>
+                                {formattedSyncDate
+                                    ? (isTC ? `最後同步：${formattedSyncDate}` : `Synced: ${formattedSyncDate} HKT`)
+                                    : (isTC ? '每週自動從香港政府開放數據同步' : 'Auto-synced from HK Gov Open Data')}
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleRefreshCatalogs}
+                            disabled={isRefreshingData}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.32rem',
+                                padding: '0.35rem 0.65rem',
+                                borderRadius: '8px',
+                                border: '1px solid var(--border-color)',
+                                background: 'var(--keypad-key-bg)',
+                                color: 'var(--text-color)',
+                                fontSize: '0.76rem',
+                                fontWeight: 700,
+                                flexShrink: 0,
+                            }}
+                        >
+                            <RefreshCw size={13} className={isRefreshingData ? 'spin' : ''} />
+                            <span>{isTC ? '更新路線資料' : 'Refresh Data'}</span>
+                        </button>
+                    </div>
+                    {catalogSummary && (catalogSummary.kmbRoutes || catalogSummary.ctbRoutes || catalogSummary.gmbRoutes) && (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {isTC
+                                ? `九巴 ${catalogSummary.kmbRoutes ?? '–'} · 城巴 ${catalogSummary.ctbRoutes ?? '–'} · 小巴 ${catalogSummary.gmbRoutes ?? '–'} · 嶼巴 ${catalogSummary.nlbRoutes ?? '–'}`
+                                : `KMB ${catalogSummary.kmbRoutes ?? '–'} · Citybus ${catalogSummary.ctbRoutes ?? '–'} · GMB ${catalogSummary.gmbRoutes ?? '–'} · NLB ${catalogSummary.nlbRoutes ?? '–'}`}
+                        </div>
+                    )}
+                    {dataRefreshMsg && (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--primary-color)', fontWeight: 600 }}>
+                            {dataRefreshMsg}
+                        </div>
+                    )}
+                </div>
             </div>
 
             <h3 style={{ marginBottom: '0.4rem' }}>{isTC ? '關於' : 'About'}</h3>
