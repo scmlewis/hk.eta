@@ -325,6 +325,23 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const [copiedLink, setCopiedLink] = useState(false);
     const [allRoutesStop, setAllRoutesStop] = useState<NormalizedBusStop | null>(null);
     const stopRefs = useRef<Record<string, HTMLDivElement | null>>({});
+    const mapWrapRef = useRef<HTMLDivElement | null>(null);
+
+    const scrollStopIntoAnchor = useCallback((stopId: string) => {
+        window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+                const el = stopRefs.current[stopId];
+                if (!el) return;
+                const rootStyle = getComputedStyle(document.documentElement);
+                const headerH = parseFloat(rootStyle.getPropertyValue('--app-header-height')) || 56;
+                const pinnedH = parseFloat(rootStyle.getPropertyValue('--pinned-bar-height')) || 0;
+                const mapH = mapWrapRef.current ? mapWrapRef.current.getBoundingClientRect().height : 0;
+                const stickyOffset = headerH + pinnedH + mapH + 10;
+                const targetTop = el.getBoundingClientRect().top + window.scrollY - stickyOffset;
+                window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+            });
+        });
+    }, []);
 
     const handleShareRoute = async () => {
         const shareUrl = window.location.href;
@@ -354,15 +371,19 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId, route.mtrBusDir, route.initialStopId]);
 
     const toggleStopExpanded = useCallback((stopId: string) => {
-        setExpandedStopId((prev) => (prev === stopId ? null : stopId));
-    }, []);
+        setExpandedStopId((prev) => {
+            const next = prev === stopId ? null : stopId;
+            if (next) {
+                scrollStopIntoAnchor(next);
+            }
+            return next;
+        });
+    }, [scrollStopIntoAnchor]);
 
     const handleMapStopSelect = useCallback((stopId: string) => {
         setExpandedStopId(stopId);
-        setTimeout(() => {
-            stopRefs.current[stopId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 60);
-    }, []);
+        scrollStopIntoAnchor(stopId);
+    }, [scrollStopIntoAnchor]);
 
     // Fetch ordered stop list for the active route
     const { data: stops, isLoading, isError, error } = useQuery<NormalizedBusStop[], Error>({
@@ -410,10 +431,10 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         if (!route.initialStopId || !stops || stops.length === 0) return;
         const targetId = route.initialStopId;
         const timer = window.setTimeout(() => {
-            stopRefs.current[targetId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            scrollStopIntoAnchor(targetId);
         }, 120);
         return () => window.clearTimeout(timer);
-    }, [route.initialStopId, stops]);
+    }, [route.initialStopId, stops, scrollStopIntoAnchor]);
 
     // When viewing a joint route from CTB primary, also load KMB stop list so we can match coordinates
     const { data: kmbJointStops } = useQuery<NormalizedBusStop[]>({
@@ -528,16 +549,14 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                 setUserCoords({ lat: coords.latitude, lng: coords.longitude });
                 setNearestInfo({ stopId: best.id, distKm: bestDist });
                 setExpandedStopId(best.id);
-                setTimeout(() => {
-                    stopRefs.current[best!.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }, 80);
+                scrollStopIntoAnchor(best.id);
             }
         } catch (err) {
             setLocError(typeof err === 'string' ? err : (isTC ? '無法取得定位' : 'Unable to get location'));
         } finally {
             setIsLocatingStop(false);
         }
-    }, [stops, isLocatingStop, isTC]);
+    }, [stops, isLocatingStop, isTC, scrollStopIntoAnchor]);
 
     const toStation = (stop: NormalizedBusStop): Station => ({
         id: stop.id,
@@ -701,6 +720,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
             {/* Sticky Collapsible Interactive Bilingual Route Map (lazy-loaded on demand) */}
             {showMap && canShowMap && (
                 <div
+                    ref={mapWrapRef}
                     style={{
                         position: 'sticky',
                         top: 'calc(var(--app-header-height, 56px) + var(--pinned-bar-height, 0px))',
