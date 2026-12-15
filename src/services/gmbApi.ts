@@ -193,6 +193,58 @@ export async function fetchGmbRouteStops(
         }));
 }
 
+const gmbStopCoordCache = new Map<string, { lat: number; lng: number }>();
+
+/**
+ * Lazily resolves WGS84 coordinates for a list of GMB stop IDs (cached in memory).
+ * Called on demand only when the user opens the interactive route map on a GMB route.
+ */
+export async function fetchGmbStopCoords(
+    stopIds: string[]
+): Promise<Record<string, { lat: number; lng: number }>> {
+    const result: Record<string, { lat: number; lng: number }> = {};
+    const missing: string[] = [];
+
+    for (const id of stopIds) {
+        const cached = gmbStopCoordCache.get(id);
+        if (cached) {
+            result[id] = cached;
+        } else if (!missing.includes(id)) {
+            missing.push(id);
+        }
+    }
+
+    const BATCH = 10;
+    for (let i = 0; i < missing.length; i += BATCH) {
+        const slice = missing.slice(i, i + BATCH);
+        await Promise.all(
+            slice.map(async (id) => {
+                try {
+                    const url = `${API_ENDPOINTS.GMB}/stop/${encodeURIComponent(id)}`;
+                    const payload = await fetchJsonWithTimeout<{
+                        data?: {
+                            coordinates?: {
+                                wgs84?: { latitude?: number; longitude?: number };
+                            };
+                        };
+                    }>(url);
+                    const lat = Number(payload?.data?.coordinates?.wgs84?.latitude);
+                    const lng = Number(payload?.data?.coordinates?.wgs84?.longitude);
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        const coord = { lat, lng };
+                        gmbStopCoordCache.set(id, coord);
+                        result[id] = coord;
+                    }
+                } catch {
+                    // ignore individual stop coordinate fetch errors
+                }
+            })
+        );
+    }
+
+    return result;
+}
+
 /** Pure normalizer for GMB ETA payloads (`/eta/route-stop/{routeId}/{routeSeq}/{stopSeq}`). */
 export function normalizeGmbEta(
     payload: RawGmbEtaResponse,
@@ -248,4 +300,5 @@ export async function fetchGmbEta(
 export function resetGmbCatalogCache(): void {
     routesPromise = null;
     cachedRoutes = null;
+    gmbStopCoordCache.clear();
 }

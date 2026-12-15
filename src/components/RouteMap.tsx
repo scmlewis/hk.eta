@@ -1,0 +1,323 @@
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { Maximize2, Minimize2, RotateCcw } from 'lucide-react';
+import { useAppStore } from '../store/useAppStore';
+import { formatEnglishTransitName } from '../utils/text';
+
+export interface RouteMapStop {
+    id: string;
+    seq: number;
+    nameEn: string;
+    nameTc: string;
+    lat?: number;
+    lng?: number;
+}
+
+interface RouteMapProps {
+    stops: RouteMapStop[];
+    routeColor: string;
+    activeStopId?: string | null;
+    nearestStopId?: string | null;
+    userLocation?: { lat: number; lng: number } | null;
+    onSelectStop: (stopId: string) => void;
+}
+
+const HK_BASEMAP_URL = 'https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/wgs84/{z}/{x}/{y}.png';
+const HK_LABEL_EN_URL = 'https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/label/hk/en/WGS84/{z}/{x}/{y}.png';
+const HK_LABEL_TC_URL = 'https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/WGS84/{z}/{x}/{y}.png';
+
+export default function RouteMap({
+    stops,
+    routeColor,
+    activeStopId,
+    nearestStopId,
+    userLocation,
+    onSelectStop,
+}: RouteMapProps) {
+    const { language, theme } = useAppStore();
+    const isTC = language === 'TC';
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const mapRef = useRef<L.Map | null>(null);
+    const labelLayerRef = useRef<L.TileLayer | null>(null);
+    const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+    const markersRef = useRef<Map<string, L.CircleMarker>>(new Map());
+    const boundsRef = useRef<L.LatLngBounds | null>(null);
+    const [expanded, setExpanded] = useState(false);
+
+    const validStops = stops.filter(
+        (s): s is RouteMapStop & { lat: number; lng: number } =>
+            typeof s.lat === 'number' &&
+            typeof s.lng === 'number' &&
+            Number.isFinite(s.lat) &&
+            Number.isFinite(s.lng)
+    );
+
+    const isDarkTheme =
+        theme === 'dark' ||
+        (theme === 'auto' &&
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            !window.matchMedia('(prefers-color-scheme: light)').matches);
+
+    // Initialize Leaflet map once
+    useEffect(() => {
+        if (!containerRef.current || mapRef.current) return;
+
+        const map = L.map(containerRef.current, {
+            center: [22.3193, 114.1694],
+            zoom: 13,
+            zoomControl: false,
+            attributionControl: true,
+        });
+
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        map.attributionControl.setPrefix('');
+
+        L.tileLayer(HK_BASEMAP_URL, {
+            maxZoom: 19,
+            attribution: '&copy; Map from Lands Department',
+        }).addTo(map);
+
+        const labelLayer = L.tileLayer(isTC ? HK_LABEL_TC_URL : HK_LABEL_EN_URL, {
+            maxZoom: 19,
+            pane: 'overlayPane',
+            opacity: 0.95,
+        }).addTo(map);
+
+        const group = L.layerGroup().addTo(map);
+
+        mapRef.current = map;
+        labelLayerRef.current = labelLayer;
+        overlayGroupRef.current = group;
+
+        return () => {
+            map.remove();
+            mapRef.current = null;
+            labelLayerRef.current = null;
+            overlayGroupRef.current = null;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Switch bilingual label tiles when app language changes
+    useEffect(() => {
+        if (!labelLayerRef.current) return;
+        labelLayerRef.current.setUrl(isTC ? HK_LABEL_TC_URL : HK_LABEL_EN_URL);
+    }, [isTC]);
+
+    // Invalidate map size when height toggles
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            mapRef.current?.invalidateSize({ animate: true });
+        }, 220);
+        return () => window.clearTimeout(timer);
+    }, [expanded]);
+
+    // Render route polyline, stop markers, and optional user GPS dot
+    useEffect(() => {
+        const map = mapRef.current;
+        const group = overlayGroupRef.current;
+        if (!map || !group) return;
+
+        group.clearLayers();
+        const markerMap = new Map<string, L.CircleMarker>();
+
+        if (validStops.length === 0) {
+            markersRef.current = markerMap;
+            return;
+        }
+
+        const latLngs: L.LatLngExpression[] = validStops.map((s) => [s.lat, s.lng]);
+
+        // White/dark casing under polyline for contrast
+        L.polyline(latLngs, {
+            color: isDarkTheme ? '#0b0f1a' : '#ffffff',
+            weight: 6,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round',
+        }).addTo(group);
+
+        // Main operator-colored route line
+        L.polyline(latLngs, {
+            color: routeColor,
+            weight: 3.5,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round',
+        }).addTo(group);
+
+        // User GPS blue dot
+        if (userLocation) {
+            L.circleMarker([userLocation.lat, userLocation.lng], {
+                radius: 12,
+                color: '#38bdf8',
+                weight: 0,
+                fillColor: '#38bdf8',
+                fillOpacity: 0.22,
+                interactive: false,
+            }).addTo(group);
+
+            L.circleMarker([userLocation.lat, userLocation.lng], {
+                radius: 5.5,
+                color: '#ffffff',
+                weight: 2,
+                fillColor: '#0284c7',
+                fillOpacity: 1,
+                interactive: false,
+            }).addTo(group);
+        }
+
+        // Stop markers
+        validStops.forEach((stop, idx) => {
+            const isActive = stop.id === activeStopId;
+            const isNearest = stop.id === nearestStopId;
+            const isTerminal = idx === 0 || idx === validStops.length - 1;
+
+            const radius = isActive ? 8 : isTerminal || isNearest ? 6.5 : 5;
+            const fillColor = isActive
+                ? routeColor
+                : isNearest
+                    ? '#38bdf8'
+                    : isTerminal
+                        ? routeColor
+                        : isDarkTheme
+                            ? '#0f172a'
+                            : '#ffffff';
+
+            const marker = L.circleMarker([stop.lat, stop.lng], {
+                radius,
+                color: isActive ? '#ffffff' : isNearest ? '#38bdf8' : routeColor,
+                weight: isActive ? 3 : 2,
+                fillColor,
+                fillOpacity: 1,
+            });
+
+            const label = isTC ? stop.nameTc : formatEnglishTransitName(stop.nameEn);
+            marker.bindTooltip(`${stop.seq}. ${label}`, {
+                direction: 'top',
+                offset: [0, -8],
+                className: 'hk-map-tooltip',
+            });
+
+            marker.on('click', () => {
+                onSelectStop(stop.id);
+            });
+
+            marker.addTo(group);
+            markerMap.set(stop.id, marker);
+        });
+
+        markersRef.current = markerMap;
+
+        const bounds = L.latLngBounds(latLngs);
+        boundsRef.current = bounds;
+        if (!activeStopId) {
+            map.fitBounds(bounds, { padding: [26, 26], maxZoom: 16 });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [stops, routeColor, activeStopId, nearestStopId, userLocation, isTC, isDarkTheme]);
+
+    // Smoothly pan to newly selected/expanded stop and show its tooltip
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !activeStopId) return;
+        const marker = markersRef.current.get(activeStopId);
+        if (!marker) return;
+        const pos = marker.getLatLng();
+        map.panTo(pos, { animate: true, duration: 0.35 });
+        marker.openTooltip();
+    }, [activeStopId]);
+
+    const handleFitRoute = () => {
+        if (mapRef.current && boundsRef.current) {
+            mapRef.current.fitBounds(boundsRef.current, { padding: [26, 26], maxZoom: 16 });
+        }
+    };
+
+    if (validStops.length === 0) {
+        return (
+            <div
+                className="glass-card"
+                style={{
+                    padding: '1.25rem',
+                    textAlign: 'center',
+                    color: 'var(--text-muted)',
+                    fontSize: '0.84rem',
+                }}
+            >
+                {isTC ? '此路線暫時沒有地圖座標資料。' : 'Map coordinates are not available for this route.'}
+            </div>
+        );
+    }
+
+    return (
+        <div
+            className={`glass-card ${isDarkTheme ? 'hk-map-dark' : ''}`}
+            style={{
+                position: 'relative',
+                height: expanded ? '380px' : '235px',
+                transition: 'height 0.2s ease',
+                overflow: 'hidden',
+                borderRadius: '14px',
+            }}
+        >
+            <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+
+            {/* Top-right floating map controls */}
+            <div
+                style={{
+                    position: 'absolute',
+                    top: '8px',
+                    right: '8px',
+                    zIndex: 500,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                }}
+            >
+                <button
+                    type="button"
+                    aria-label={isTC ? '顯示整條路線' : 'Fit entire route'}
+                    title={isTC ? '顯示整條路線' : 'Fit entire route'}
+                    onClick={handleFitRoute}
+                    style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--nav-bg)',
+                        color: 'var(--text-color)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+                    }}
+                >
+                    <RotateCcw size={14} />
+                </button>
+                <button
+                    type="button"
+                    aria-label={expanded ? (isTC ? '縮小地圖' : 'Compact map') : (isTC ? '放大地圖' : 'Expand map')}
+                    title={expanded ? (isTC ? '縮小地圖' : 'Compact map') : (isTC ? '放大地圖' : 'Expand map')}
+                    onClick={() => setExpanded((v) => !v)}
+                    style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--nav-bg)',
+                        color: 'var(--text-color)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+                    }}
+                >
+                    {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                </button>
+            </div>
+        </div>
+    );
+}

@@ -1,13 +1,13 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Layers, Loader2, LocateFixed, Pin, RotateCw, Share2, Star } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Layers, Loader2, LocateFixed, Map as MapIcon, Pin, RotateCw, Share2, Star } from 'lucide-react';
 import { useAppStore, getStationFavoriteKey, type ActiveBusRoute } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import { QUERY_CONFIG } from '../constants/config';
 import { getKmbStopsForRoute, loadKmbRoutes } from '../services/kmbCatalog';
 import { fetchKmbEta } from '../services/kmbApi';
 import { fetchCtbRouteStops, fetchCtbEta } from '../services/ctbApi';
-import { fetchGmbRouteVariants, fetchGmbRouteStops, fetchGmbEta } from '../services/gmbApi';
+import { fetchGmbRouteVariants, fetchGmbRouteStops, fetchGmbEta, fetchGmbStopCoords } from '../services/gmbApi';
 import { fetchNlbRouteStops, fetchNlbEta, loadNlbRoutes } from '../services/nlbApi';
 import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
@@ -18,6 +18,8 @@ import { formatEnglishTransitName } from '../utils/text';
 import { formatEtaText } from '../utils/etaFormat';
 import StopRoutesModal from './StopRoutesModal';
 import type { ETA, Station } from '../types/eta';
+
+const RouteMap = lazy(() => import('./RouteMap'));
 
 interface NormalizedBusStop {
     id: string;
@@ -308,13 +310,16 @@ function InlineStopEta({
 }
 
 export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
-    const { language, setSelectedBusRoute, favoriteStations, toggleFavorite } = useAppStore();
+    const { language, setSelectedBusRoute, favoriteStations, toggleFavorite, lastNearbyCoords } = useAppStore();
     const isTC = language === 'TC';
     const op = OPERATORS[route.mode];
 
     const [expandedStopIds, setExpandedStopIds] = useState<Set<string>>(
         () => (route.initialStopId ? new Set([route.initialStopId]) : new Set())
     );
+    const [activeStopId, setActiveStopId] = useState<string | null>(route.initialStopId ?? null);
+    const [showMap, setShowMap] = useState(false);
+    const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [nearestInfo, setNearestInfo] = useState<{ stopId: string; distKm: number } | null>(null);
     const [isLocatingStop, setIsLocatingStop] = useState(false);
     const [locError, setLocError] = useState<string | null>(null);
@@ -345,6 +350,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     // Reset expanded stops when route/direction changes
     useEffect(() => {
         setExpandedStopIds(route.initialStopId ? new Set([route.initialStopId]) : new Set());
+        setActiveStopId(route.initialStopId ?? null);
         setNearestInfo(null);
         setLocError(null);
     }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId, route.mtrBusDir, route.initialStopId]);
@@ -352,10 +358,26 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const toggleStopExpanded = useCallback((stopId: string) => {
         setExpandedStopIds((prev) => {
             const next = new Set(prev);
-            if (next.has(stopId)) next.delete(stopId);
-            else next.add(stopId);
+            if (next.has(stopId)) {
+                next.delete(stopId);
+            } else {
+                next.add(stopId);
+                setActiveStopId(stopId);
+            }
             return next;
         });
+    }, []);
+
+    const handleMapStopSelect = useCallback((stopId: string) => {
+        setActiveStopId(stopId);
+        setExpandedStopIds((prev) => {
+            const next = new Set(prev);
+            next.add(stopId);
+            return next;
+        });
+        setTimeout(() => {
+            stopRefs.current[stopId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
     }, []);
 
     // Fetch ordered stop list for the active route
@@ -519,7 +541,9 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                 }
             }
             if (best) {
+                setUserCoords({ lat: coords.latitude, lng: coords.longitude });
                 setNearestInfo({ stopId: best.id, distKm: bestDist });
+                setActiveStopId(best.id);
                 setExpandedStopIds((prev) => {
                     const next = new Set(prev);
                     next.add(best!.id);
@@ -562,6 +586,25 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         ? (route.origTc || route.origEn || '')
         : formatEnglishTransitName(route.origEn || route.origTc || '');
     const hasCoords = Boolean(stops?.some((s) => typeof s.lat === 'number' && typeof s.lng === 'number'));
+    const canShowMap = hasCoords || (route.mode === 'GMB' && Boolean(stops && stops.length > 0));
+
+    // Lazily resolve GMB stop coordinates only when the user opens the map on a GMB route
+    const gmbStopIdsKey = route.mode === 'GMB' && stops ? stops.map((s) => s.id).join(',') : '';
+    const { data: gmbCoords, isLoading: loadingGmbCoords } = useQuery({
+        queryKey: ['gmb-stop-coords', gmbStopIdsKey],
+        queryFn: () => fetchGmbStopCoords(stops!.map((s) => s.id)),
+        enabled: showMap && route.mode === 'GMB' && Boolean(stops && stops.length > 0),
+        staleTime: 1000 * 60 * 30,
+    });
+
+    const stopsForMap = useMemo(() => {
+        if (!stops) return [];
+        if (route.mode !== 'GMB' || !gmbCoords) return stops;
+        return stops.map((s) => {
+            const c = gmbCoords[s.id];
+            return c ? { ...s, lat: c.lat, lng: c.lng } : s;
+        });
+    }, [stops, route.mode, gmbCoords]);
 
     return (
         <div className="spring-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -608,6 +651,25 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                        {canShowMap && (
+                            <button
+                                type="button"
+                                aria-label={showMap ? (isTC ? '隱藏路線地圖' : 'Hide route map') : (isTC ? '顯示路線地圖' : 'Show route map')}
+                                aria-pressed={showMap}
+                                title={showMap ? (isTC ? '隱藏路線地圖' : 'Hide route map') : (isTC ? '顯示路線地圖' : 'Show route map')}
+                                onClick={() => setShowMap((v) => !v)}
+                                className="refresh-btn"
+                                style={{
+                                    width: '36px',
+                                    height: '36px',
+                                    color: showMap ? 'var(--primary-color)' : 'var(--text-muted)',
+                                    borderColor: showMap ? 'var(--primary-color)' : undefined,
+                                    background: showMap ? 'rgba(59,130,246,0.14)' : undefined,
+                                }}
+                            >
+                                <MapIcon size={16} />
+                            </button>
+                        )}
                         {hasCoords && (
                             <button
                                 type="button"
@@ -652,6 +714,34 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                     </div>
                 )}
             </div>
+
+            {/* Collapsible Interactive Bilingual Route Map (lazy-loaded on demand) */}
+            {showMap && canShowMap && (
+                loadingGmbCoords ? (
+                    <div className="glass-card" style={{ padding: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                        <Loader2 size={16} className="spin" />
+                        <span>{isTC ? '正在載入小巴站地圖座標...' : 'Loading minibus stop coordinates...'}</span>
+                    </div>
+                ) : (
+                    <Suspense
+                        fallback={
+                            <div className="glass-card" style={{ height: '235px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                <Loader2 size={16} className="spin" />
+                                <span>{isTC ? '載入地圖中...' : 'Loading map...'}</span>
+                            </div>
+                        }
+                    >
+                        <RouteMap
+                            stops={stopsForMap}
+                            routeColor={op.color}
+                            activeStopId={activeStopId}
+                            nearestStopId={nearestInfo?.stopId}
+                            userLocation={userCoords ?? lastNearbyCoords}
+                            onSelectStop={handleMapStopSelect}
+                        />
+                    </Suspense>
+                )
+            )}
 
             {/* Helper hint */}
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0 0.25rem' }}>
