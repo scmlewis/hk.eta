@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Maximize2, Minimize2, RotateCcw } from 'lucide-react';
+import { Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { formatEnglishTransitName } from '../utils/text';
 
@@ -21,11 +21,12 @@ interface RouteMapProps {
     nearestStopId?: string | null;
     userLocation?: { lat: number; lng: number } | null;
     onSelectStop: (stopId: string) => void;
+    onClose?: () => void;
 }
 
-const HK_BASEMAP_URL = 'https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/wgs84/{z}/{x}/{y}.png';
-const HK_LABEL_EN_URL = 'https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/label/hk/en/WGS84/{z}/{x}/{y}.png';
-const HK_LABEL_TC_URL = 'https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/WGS84/{z}/{x}/{y}.png';
+const HK_BASEMAP_URL = 'https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/{z}/{x}/{y}.png';
+const HK_LABEL_EN_URL = 'https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/en/WGS84/{z}/{x}/{y}.png';
+const HK_LABEL_TC_URL = 'https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/WGS84/{z}/{x}/{y}.png';
 
 export default function RouteMap({
     stops,
@@ -34,6 +35,7 @@ export default function RouteMap({
     nearestStopId,
     userLocation,
     onSelectStop,
+    onClose,
 }: RouteMapProps) {
     const { language, theme } = useAppStore();
     const isTC = language === 'TC';
@@ -74,15 +76,16 @@ export default function RouteMap({
         L.control.zoom({ position: 'bottomright' }).addTo(map);
         map.attributionControl.setPrefix('');
 
+        // Composite basemap + bilingual labels together in tilePane so Dark Mode filters them seamlessly as one map
         L.tileLayer(HK_BASEMAP_URL, {
             maxZoom: 19,
             attribution: '&copy; Map from Lands Department',
+            zIndex: 1,
         }).addTo(map);
 
         const labelLayer = L.tileLayer(isTC ? HK_LABEL_TC_URL : HK_LABEL_EN_URL, {
             maxZoom: 19,
-            pane: 'overlayPane',
-            opacity: 0.95,
+            zIndex: 2,
         }).addTo(map);
 
         const group = L.layerGroup().addTo(map);
@@ -130,11 +133,11 @@ export default function RouteMap({
 
         const latLngs: L.LatLngExpression[] = validStops.map((s) => [s.lat, s.lng]);
 
-        // White/dark casing under polyline for contrast
+        // Contrast casing under route polyline
         L.polyline(latLngs, {
-            color: isDarkTheme ? '#0b0f1a' : '#ffffff',
-            weight: 6,
-            opacity: 0.85,
+            color: isDarkTheme ? '#020617' : '#ffffff',
+            weight: 6.5,
+            opacity: 0.9,
             lineCap: 'round',
             lineJoin: 'round',
         }).addTo(group);
@@ -142,8 +145,8 @@ export default function RouteMap({
         // Main operator-colored route line
         L.polyline(latLngs, {
             color: routeColor,
-            weight: 3.5,
-            opacity: 0.95,
+            weight: 3.8,
+            opacity: 1,
             lineCap: 'round',
             lineJoin: 'round',
         }).addTo(group);
@@ -155,7 +158,7 @@ export default function RouteMap({
                 color: '#38bdf8',
                 weight: 0,
                 fillColor: '#38bdf8',
-                fillOpacity: 0.22,
+                fillOpacity: 0.24,
                 interactive: false,
             }).addTo(group);
 
@@ -252,6 +255,19 @@ export default function RouteMap({
         );
     }
 
+    const ctrlBtnStyle: React.CSSProperties = {
+        width: '32px',
+        height: '32px',
+        borderRadius: '8px',
+        border: '1px solid var(--border-color)',
+        background: 'var(--nav-bg)',
+        color: 'var(--text-color)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
+    };
+
     return (
         <div
             className={`glass-card ${isDarkTheme ? 'hk-map-dark' : ''}`}
@@ -260,10 +276,11 @@ export default function RouteMap({
                 isolation: 'isolate',
                 zIndex: 1,
                 padding: 0,
-                height: expanded ? '380px' : '235px',
+                height: expanded ? '360px' : '215px',
                 transition: 'height 0.2s ease',
                 overflow: 'hidden',
                 borderRadius: '14px',
+                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
             }}
         >
             <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
@@ -280,23 +297,23 @@ export default function RouteMap({
                     gap: '6px',
                 }}
             >
+                {onClose && (
+                    <button
+                        type="button"
+                        aria-label={isTC ? '收起地圖' : 'Close map'}
+                        title={isTC ? '收起地圖' : 'Close map'}
+                        onClick={onClose}
+                        style={ctrlBtnStyle}
+                    >
+                        <X size={14} />
+                    </button>
+                )}
                 <button
                     type="button"
                     aria-label={isTC ? '顯示整條路線' : 'Fit entire route'}
                     title={isTC ? '顯示整條路線' : 'Fit entire route'}
                     onClick={handleFitRoute}
-                    style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-color)',
-                        background: 'var(--nav-bg)',
-                        color: 'var(--text-color)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-                    }}
+                    style={ctrlBtnStyle}
                 >
                     <RotateCcw size={14} />
                 </button>
@@ -305,18 +322,7 @@ export default function RouteMap({
                     aria-label={expanded ? (isTC ? '縮小地圖' : 'Compact map') : (isTC ? '放大地圖' : 'Expand map')}
                     title={expanded ? (isTC ? '縮小地圖' : 'Compact map') : (isTC ? '放大地圖' : 'Expand map')}
                     onClick={() => setExpanded((v) => !v)}
-                    style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-color)',
-                        background: 'var(--nav-bg)',
-                        color: 'var(--text-color)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-                    }}
+                    style={ctrlBtnStyle}
                 >
                     {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                 </button>

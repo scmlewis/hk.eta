@@ -118,16 +118,17 @@ function App() {
     );
   };
 
+  const showKeypad = isKeypadOpen && !selectedStation && !selectedBusRoute && currentTab === 'TRANSIT';
+
   return (
     <HelmetProvider>
       <SEO title={tabSeo[langKey].title.replace(/ \| HK\.ETA$/, '')} description={tabSeo[langKey].description} />
       <Header />
       <PinnedEtaBar />
-      <main className="content" style={isKeypadOpen && !selectedStation && !selectedBusRoute ? { paddingBottom: '21rem' } : undefined}>
+      <main className="content" style={showKeypad ? { paddingBottom: '18.5rem' } : undefined}>
         {renderContent()}
       </main>
-      {isKeypadOpen && !selectedStation && !selectedBusRoute && currentTab === 'TRANSIT' && <RouteKeypad />}
-      <BottomNav />
+      {showKeypad ? <RouteKeypad /> : <BottomNav />}
     </HelmetProvider>
   )
 }

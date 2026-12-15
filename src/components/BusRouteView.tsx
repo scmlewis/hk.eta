@@ -721,32 +721,44 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                 )}
             </div>
 
-            {/* Collapsible Interactive Bilingual Route Map (lazy-loaded on demand) */}
+            {/* Sticky Collapsible Interactive Bilingual Route Map (lazy-loaded on demand) */}
             {showMap && canShowMap && (
-                loadingGmbCoords ? (
-                    <div className="glass-card" style={{ padding: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                        <Loader2 size={16} className="spin" />
-                        <span>{isTC ? '正在載入小巴站地圖座標...' : 'Loading minibus stop coordinates...'}</span>
-                    </div>
-                ) : (
-                    <Suspense
-                        fallback={
-                            <div className="glass-card" style={{ height: '235px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                                <Loader2 size={16} className="spin" />
-                                <span>{isTC ? '載入地圖中...' : 'Loading map...'}</span>
-                            </div>
-                        }
-                    >
-                        <RouteMap
-                            stops={stopsForMap}
-                            routeColor={op.color}
-                            activeStopId={activeStopId}
-                            nearestStopId={nearestInfo?.stopId}
-                            userLocation={userCoords ?? lastNearbyCoords}
-                            onSelectStop={handleMapStopSelect}
-                        />
-                    </Suspense>
-                )
+                <div
+                    style={{
+                        position: 'sticky',
+                        top: 'calc(var(--app-header-height, 56px) + var(--pinned-bar-height, 0px))',
+                        zIndex: 20,
+                        background: 'var(--bg-color)',
+                        paddingTop: '0.25rem',
+                        paddingBottom: '0.25rem',
+                    }}
+                >
+                    {loadingGmbCoords ? (
+                        <div className="glass-card" style={{ padding: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                            <Loader2 size={16} className="spin" />
+                            <span>{isTC ? '正在載入小巴站地圖座標...' : 'Loading minibus stop coordinates...'}</span>
+                        </div>
+                    ) : (
+                        <Suspense
+                            fallback={
+                                <div className="glass-card" style={{ height: '215px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                    <Loader2 size={16} className="spin" />
+                                    <span>{isTC ? '載入地圖中...' : 'Loading map...'}</span>
+                                </div>
+                            }
+                        >
+                            <RouteMap
+                                stops={stopsForMap}
+                                routeColor={op.color}
+                                activeStopId={activeStopId}
+                                nearestStopId={nearestInfo?.stopId}
+                                userLocation={userCoords ?? lastNearbyCoords}
+                                onSelectStop={handleMapStopSelect}
+                                onClose={() => setShowMap(false)}
+                            />
+                        </Suspense>
+                    )}
+                </div>
             )}
 
             {/* Helper hint */}

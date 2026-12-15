@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Pin, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
@@ -25,6 +25,32 @@ export default function PinnedEtaBar() {
         setSelectedBusRoute,
     } = useAppStore();
     const [minimized, setMinimized] = useState(false);
+    const barRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        if (!pinnedStop) {
+            document.documentElement.style.setProperty('--pinned-bar-height', '0px');
+            return;
+        }
+        const el = barRef.current;
+        if (!el) return;
+        const update = () => {
+            const h = Math.ceil(el.getBoundingClientRect().height);
+            document.documentElement.style.setProperty('--pinned-bar-height', `${h}px`);
+        };
+        update();
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(update);
+            ro.observe(el);
+            return () => {
+                ro.disconnect();
+                document.documentElement.style.setProperty('--pinned-bar-height', '0px');
+            };
+        }
+        return () => {
+            document.documentElement.style.setProperty('--pinned-bar-height', '0px');
+        };
+    }, [pinnedStop, minimized]);
 
     const isTC = language === 'TC';
 
@@ -142,6 +168,7 @@ export default function PinnedEtaBar() {
 
     return (
         <div
+            ref={barRef}
             role="region"
             aria-label={isTC ? '置頂實時班次' : 'Pinned live ETA'}
             style={{

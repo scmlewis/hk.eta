@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Delete, X } from 'lucide-react';
+import { ChevronDown, Delete } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { loadKmbRoutes } from '../services/kmbCatalog';
 import { loadCtbRoutes } from '../services/ctbApi';
@@ -13,11 +13,22 @@ const DIGITS_PHONE = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const DIGITS_CALC = ['7', '8', '9', '4', '5', '6', '1', '2', '3'];
 const FALLBACK_LETTERS = ['A', 'B', 'C', 'E', 'H', 'K', 'M', 'N', 'P', 'R', 'S', 'T', 'W', 'X'];
 
+function vibrateTap() {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+            navigator.vibrate(8);
+        } catch {
+            // ignore unsupported haptic calls
+        }
+    }
+}
+
 export default function RouteKeypad() {
     const {
         language,
         activeModeFilter,
         keypadLayout,
+        setKeypadLayout,
         searchQuery,
         setSearchQuery,
         setIsKeypadOpen,
@@ -83,30 +94,38 @@ export default function RouteKeypad() {
     const hasCatalogData = routeCodes.length > 0;
     const isDigitEnabled = (d: string) => !hasCatalogData || validDigits.has(d);
 
-    const letterList = useMemo(() => {
+    // Show ONLY valid next letters (spacious 2-column grid, zero scrolling through dead keys!)
+    const activeLetters = useMemo(() => {
         if (!hasCatalogData) return FALLBACK_LETTERS;
-        // Show all valid next letters first; if none remain, show dimmed fallback letters so layout doesn't jump
-        const valid = Array.from(validLetters).sort();
-        if (valid.length > 0) return valid;
-        return FALLBACK_LETTERS.slice(0, 9);
+        return Array.from(validLetters).sort();
     }, [hasCatalogData, validLetters]);
 
-    const append = (ch: string) => setSearchQuery(`${searchQuery}${ch}`);
-    const backspace = () => setSearchQuery(searchQuery.slice(0, -1));
-    const clear = () => setSearchQuery('');
+    const append = (ch: string) => {
+        vibrateTap();
+        setSearchQuery(`${searchQuery}${ch}`);
+    };
+    const backspace = () => {
+        vibrateTap();
+        setSearchQuery(searchQuery.slice(0, -1));
+    };
+    const clear = () => {
+        vibrateTap();
+        setSearchQuery('');
+    };
 
-    const baseKeyStyle: React.CSSProperties = {
-        height: '44px',
-        borderRadius: '10px',
+    const digitKeyStyle: React.CSSProperties = {
+        height: '48px',
+        borderRadius: '11px',
         background: 'var(--keypad-key-bg)',
         border: '1px solid var(--border-color)',
         color: 'var(--text-color)',
         fontWeight: 700,
-        fontSize: '1.02rem',
+        fontSize: '1.15rem',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         transition: 'opacity 0.12s, transform 0.08s',
+        userSelect: 'none',
     };
 
     return (
@@ -116,59 +135,97 @@ export default function RouteKeypad() {
             className="route-keypad-dock animate-fade-in"
             style={{
                 position: 'fixed',
-                bottom: 'calc(6.75rem + env(safe-area-inset-bottom))',
-                left: '0.75rem',
-                right: '0.75rem',
+                bottom: 0,
+                left: 0,
+                right: 0,
                 margin: '0 auto',
-                maxWidth: '440px',
-                zIndex: 990,
-                padding: '0.55rem',
-                borderRadius: '16px',
+                maxWidth: '520px',
+                zIndex: 1000,
+                padding: '0.55rem 0.7rem calc(0.75rem + env(safe-area-inset-bottom))',
+                borderRadius: '18px 18px 0 0',
                 background: 'var(--nav-bg)',
-                backdropFilter: 'blur(18px)',
-                WebkitBackdropFilter: 'blur(18px)',
-                border: '1px solid var(--border-color)',
-                boxShadow: '0 -6px 28px rgba(0, 0, 0, 0.35)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+                borderTop: '1px solid var(--border-color)',
+                boxShadow: '0 -8px 32px rgba(0, 0, 0, 0.35)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.45rem',
+                gap: '0.5rem',
             }}
         >
-            {/* Compact keypad status header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-color)' }}>
-                        {searchQuery.trim() ? searchQuery.toUpperCase() : (isTC ? '輸入路線編號' : 'Enter Route No.')}
+            {/* Native-style top utility strip */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0 0.15rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                    <span
+                        style={{
+                            fontSize: '0.92rem',
+                            fontWeight: 800,
+                            color: searchQuery.trim() ? 'var(--primary-color)' : 'var(--text-muted)',
+                            letterSpacing: '0.03em',
+                        }}
+                    >
+                        {searchQuery.trim() ? searchQuery.toUpperCase() : (isTC ? '輸入路線' : 'Route No.')}
                     </span>
                     {hasCatalogData && searchQuery.trim() && (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                            ({isTC ? `${matchCount} 條符合` : `${matchCount} match${matchCount === 1 ? '' : 'es'}`})
+                        <span
+                            style={{
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                padding: '0.1rem 0.45rem',
+                                borderRadius: '999px',
+                                background: matchCount > 0 ? 'rgba(59, 130, 246, 0.15)' : 'rgba(239, 68, 68, 0.14)',
+                                color: matchCount > 0 ? 'var(--primary-color)' : 'var(--badge-kmb-text)',
+                            }}
+                        >
+                            {isTC ? `${matchCount} 條` : `${matchCount}`}
                         </span>
                     )}
                 </div>
-                <button
-                    type="button"
-                    aria-label={isTC ? '關閉路線鍵盤' : 'Close route keypad'}
-                    onClick={() => setIsKeypadOpen(false)}
-                    style={{
-                        padding: '0.2rem 0.45rem',
-                        borderRadius: '6px',
-                        color: 'var(--text-muted)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.2rem',
-                        fontSize: '0.74rem',
-                        fontWeight: 600,
-                    }}
-                >
-                    <span>{isTC ? '完成' : 'Done'}</span>
-                    <X size={14} />
-                </button>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                    <button
+                        type="button"
+                        aria-label={isTC ? '切換鍵盤排列' : 'Switch keypad layout'}
+                        onClick={() => setKeypadLayout(keypadLayout === 'phone' ? 'calc' : 'phone')}
+                        style={{
+                            padding: '0.24rem 0.5rem',
+                            borderRadius: '7px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--keypad-key-bg)',
+                            color: 'var(--text-muted)',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                        }}
+                    >
+                        {keypadLayout === 'phone' ? '1-2-3' : '7-8-9'}
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={isTC ? '收起路線鍵盤' : 'Dismiss route keypad'}
+                        onClick={() => setIsKeypadOpen(false)}
+                        style={{
+                            padding: '0.24rem 0.58rem',
+                            borderRadius: '7px',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--keypad-key-bg)',
+                            color: 'var(--text-color)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.2rem',
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                        }}
+                    >
+                        <span>{isTC ? '完成' : 'Done'}</span>
+                        <ChevronDown size={14} />
+                    </button>
+                </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: '0.45rem' }}>
+            {/* Spacious 3x4 Numeric Pad (Left) + Wide 2-Column Valid Letter Pad (Right) */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: '0.5rem' }}>
                 {/* Digits 1-9, C, 0, Backspace */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.32rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.38rem' }}>
                     {DIGITS.map((d) => {
                         const enabled = isDigitEnabled(d);
                         return (
@@ -178,8 +235,8 @@ export default function RouteKeypad() {
                                 disabled={!enabled}
                                 onClick={() => append(d)}
                                 style={{
-                                    ...baseKeyStyle,
-                                    opacity: enabled ? 1 : 0.24,
+                                    ...digitKeyStyle,
+                                    opacity: enabled ? 1 : 0.22,
                                     cursor: enabled ? 'pointer' : 'not-allowed',
                                 }}
                             >
@@ -193,10 +250,10 @@ export default function RouteKeypad() {
                         disabled={!searchQuery}
                         onClick={clear}
                         style={{
-                            ...baseKeyStyle,
-                            color: '#f87171',
-                            fontSize: '0.86rem',
-                            opacity: searchQuery ? 1 : 0.35,
+                            ...digitKeyStyle,
+                            color: 'var(--badge-kmb-text)',
+                            fontSize: '0.92rem',
+                            opacity: searchQuery ? 1 : 0.3,
                         }}
                     >
                         C
@@ -206,8 +263,8 @@ export default function RouteKeypad() {
                         disabled={!isDigitEnabled('0')}
                         onClick={() => append('0')}
                         style={{
-                            ...baseKeyStyle,
-                            opacity: isDigitEnabled('0') ? 1 : 0.24,
+                            ...digitKeyStyle,
+                            opacity: isDigitEnabled('0') ? 1 : 0.22,
                             cursor: isDigitEnabled('0') ? 'pointer' : 'not-allowed',
                         }}
                     >
@@ -219,49 +276,65 @@ export default function RouteKeypad() {
                         disabled={!searchQuery}
                         onClick={backspace}
                         style={{
-                            ...baseKeyStyle,
+                            ...digitKeyStyle,
                             color: 'var(--text-muted)',
-                            opacity: searchQuery ? 1 : 0.35,
+                            opacity: searchQuery ? 1 : 0.3,
                         }}
                     >
-                        <Delete size={17} />
+                        <Delete size={19} />
                     </button>
                 </div>
 
-                {/* Dynamic valid next letters */}
+                {/* Wide 2-column valid next letters */}
                 <div
                     style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(4, 1fr)',
-                        gap: '0.32rem',
+                        gridTemplateColumns: 'repeat(2, 1fr)',
+                        gap: '0.38rem',
                         alignContent: 'start',
-                        maxHeight: '196px',
+                        maxHeight: '210px',
                         overflowY: 'auto',
+                        paddingRight: '1px',
                     }}
                 >
-                    {letterList.map((letter) => {
-                        const enabled = !hasCatalogData || validLetters.has(letter);
-                        return (
+                    {activeLetters.length > 0 ? (
+                        activeLetters.map((letter) => (
                             <button
                                 key={letter}
                                 type="button"
-                                disabled={!enabled}
                                 onClick={() => append(letter)}
                                 style={{
-                                    ...baseKeyStyle,
-                                    height: '44px',
-                                    fontSize: '0.88rem',
-                                    background: enabled ? 'rgba(59, 130, 246, 0.16)' : 'var(--keypad-key-bg)',
-                                    borderColor: enabled ? 'rgba(59, 130, 246, 0.35)' : 'var(--border-color)',
-                                    color: enabled ? 'var(--primary-color)' : 'var(--text-muted)',
-                                    opacity: enabled ? 1 : 0.22,
-                                    cursor: enabled ? 'pointer' : 'not-allowed',
+                                    ...digitKeyStyle,
+                                    height: '48px',
+                                    fontSize: '1rem',
+                                    background: 'rgba(59, 130, 246, 0.14)',
+                                    borderColor: 'rgba(59, 130, 246, 0.35)',
+                                    color: 'var(--primary-color)',
                                 }}
                             >
                                 {letter}
                             </button>
-                        );
-                    })}
+                        ))
+                    ) : (
+                        <div
+                            style={{
+                                gridColumn: '1 / -1',
+                                height: '210px',
+                                borderRadius: '11px',
+                                border: '1px dashed var(--border-color)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                textAlign: 'center',
+                                padding: '0.5rem',
+                                fontSize: '0.74rem',
+                                color: 'var(--text-muted)',
+                                opacity: 0.75,
+                            }}
+                        >
+                            {isTC ? '無適用字母' : 'No letter suffix'}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

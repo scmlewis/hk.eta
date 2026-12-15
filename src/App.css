@@ -455,9 +455,13 @@ button,
   cursor: pointer;
 }
 
-/* Map Dark Mode tile styling & tooltip polish */
+/* Map Dark Mode styling: desaturated dark-slate composite over official HK Lands Dept bilingual tiles */
+.hk-map-dark .leaflet-container {
+  background: #0f172a;
+}
+
 .hk-map-dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.95);
+  filter: saturate(0.2) invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.1);
 }
 
 .hk-map-dark .leaflet-control-attribution {
