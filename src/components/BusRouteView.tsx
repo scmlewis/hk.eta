@@ -13,6 +13,7 @@ import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { getMtrBusDirections } from '../services/mtrBusRoute';
 import { fetchMergedJointEta } from '../services/jointBusEta';
+import { fetchRealRouteGeometry } from '../services/routeGeometry';
 import { getCurrentPosition, haversineDistanceKm } from '../utils/geolocation';
 import { formatEnglishTransitName } from '../utils/text';
 import { formatEtaText, formatUpdatedClock, getEtaUrgency, getHeadwayGapMinutes } from '../utils/etaFormat';
@@ -780,6 +781,35 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         });
     }, [stops, route.mode, gmbCoords]);
 
+    const stopCoordsForGeom = useMemo(
+        () =>
+            stopsForMap
+                .filter(
+                    (s): s is NormalizedBusStop & { lat: number; lng: number } =>
+                        typeof s.lat === 'number' && typeof s.lng === 'number'
+                )
+                .map((s) => ({ lat: s.lat, lng: s.lng })),
+        [stopsForMap]
+    );
+
+    const { data: routeGeometry, isFetching: loadingRouteGeometry } = useQuery({
+        queryKey: [
+            'route-road-geometry',
+            route.mode,
+            route.route,
+            route.bound ?? '',
+            route.serviceType ?? '',
+            route.gmbRouteId ?? '',
+            route.gmbRouteSeq ?? '',
+            route.nlbRouteId ?? '',
+            route.mtrBusDir ?? '',
+            stopCoordsForGeom.length,
+        ],
+        queryFn: () => fetchRealRouteGeometry(route, stopCoordsForGeom),
+        enabled: showMap && stopCoordsForGeom.length >= 2,
+        staleTime: Infinity,
+    });
+
     return (
         <div className="spring-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {/* Route Header Card */}
@@ -922,6 +952,8 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                             <RouteMap
                                 stops={stopsForMap}
                                 routeColor={op.color}
+                                routeGeometry={routeGeometry}
+                                isLoadingGeometry={loadingRouteGeometry}
                                 activeStopId={expandedStopId}
                                 nearestStopId={nearestInfo?.stopId}
                                 userLocation={userCoords ?? lastNearbyCoords}

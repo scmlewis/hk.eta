@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { formatEnglishTransitName } from '../utils/text';
+import type { RoutePolylineSegments } from '../services/routeGeometry';
 
 export interface RouteMapStop {
     id: string;
@@ -17,6 +18,8 @@ export interface RouteMapStop {
 interface RouteMapProps {
     stops: RouteMapStop[];
     routeColor: string;
+    routeGeometry?: RoutePolylineSegments | null;
+    isLoadingGeometry?: boolean;
     activeStopId?: string | null;
     nearestStopId?: string | null;
     userLocation?: { lat: number; lng: number } | null;
@@ -31,6 +34,8 @@ const HK_LABEL_TC_URL = 'https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/la
 export default function RouteMap({
     stops,
     routeColor,
+    routeGeometry,
+    isLoadingGeometry,
     activeStopId,
     nearestStopId,
     userLocation,
@@ -131,24 +136,30 @@ export default function RouteMap({
             return;
         }
 
-        const latLngs: L.LatLngExpression[] = validStops.map((s) => [s.lat, s.lng]);
+        const stopLatLngs: L.LatLngExpression[] = validStops.map((s) => [s.lat, s.lng]);
+        const hasRealRoad = Boolean(routeGeometry && routeGeometry.length > 0);
+        const pathData: L.LatLngExpression[] | L.LatLngExpression[][] = hasRealRoad
+            ? routeGeometry!
+            : stopLatLngs;
 
         // Contrast casing under route polyline
-        L.polyline(latLngs, {
+        L.polyline(pathData, {
             color: isDarkTheme ? '#020617' : '#ffffff',
-            weight: 6.5,
-            opacity: 0.9,
+            weight: hasRealRoad ? 6.5 : 5,
+            opacity: hasRealRoad ? 0.9 : 0.6,
             lineCap: 'round',
             lineJoin: 'round',
+            dashArray: hasRealRoad ? undefined : (isLoadingGeometry ? '5 7' : undefined),
         }).addTo(group);
 
-        // Main operator-colored route line
-        L.polyline(latLngs, {
+        // Main operator-colored route line (solid road alignment, or subtle dashed preview while loading)
+        L.polyline(pathData, {
             color: routeColor,
-            weight: 3.8,
-            opacity: 1,
+            weight: hasRealRoad ? 3.8 : 3,
+            opacity: hasRealRoad ? 1 : (isLoadingGeometry ? 0.6 : 0.88),
             lineCap: 'round',
             lineJoin: 'round',
+            dashArray: hasRealRoad ? undefined : (isLoadingGeometry ? '5 7' : undefined),
         }).addTo(group);
 
         // User GPS blue dot
@@ -214,13 +225,18 @@ export default function RouteMap({
 
         markersRef.current = markerMap;
 
-        const bounds = L.latLngBounds(latLngs);
+        const bounds = L.latLngBounds(stopLatLngs);
+        if (hasRealRoad) {
+            for (const seg of routeGeometry!) {
+                for (const pt of seg) bounds.extend(pt);
+            }
+        }
         boundsRef.current = bounds;
         if (!activeStopId) {
             map.fitBounds(bounds, { padding: [26, 26], maxZoom: 16 });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [stops, routeColor, activeStopId, nearestStopId, userLocation, isTC, isDarkTheme]);
+    }, [stops, routeColor, routeGeometry, isLoadingGeometry, activeStopId, nearestStopId, userLocation, isTC, isDarkTheme]);
 
     // Smoothly pan to newly selected/expanded stop and show its tooltip
     useEffect(() => {
