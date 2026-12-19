@@ -10,35 +10,13 @@ import { fetchCtbEta } from '../services/ctbApi';
 import { fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbEta } from '../services/nlbApi';
 import { formatEnglishTransitName } from '../utils/text';
-import { formatEtaText } from '../utils/etaFormat';
+import { formatEtaText, getEtaUrgency } from '../utils/etaFormat';
 import type { ETA, Station } from '../types/eta';
 
 interface FavoriteEtaCardProps {
     station: Station;
     onSelect: (station: Station) => void;
     onToggleFavorite: (station: Station) => void;
-}
-
-function formatPill(eta: ETA, isTC: boolean): { text: string; urgent: boolean } {
-    const isUrgent =
-        eta.status === 'ARRIVING' ||
-        eta.status === 'DEPARTING' ||
-        eta.ttiMinutes === 0 ||
-        eta.ttiMinutes === 1 ||
-        /^(0|1)\s*(min|mins|分鐘)$/i.test(eta.tti?.trim() ?? '');
-
-    if (eta.status === 'DEPARTING' || eta.ttiMinutes === 0) {
-        return { text: isTC ? '即將' : 'Due', urgent: true };
-    }
-    if (typeof eta.ttiMinutes === 'number') {
-        return { text: isTC ? `${eta.ttiMinutes}分` : `${eta.ttiMinutes}m`, urgent: isUrgent };
-    }
-    if (eta.tti) {
-        const m = eta.tti.match(/(\d+)/);
-        if (m) return { text: isTC ? `${m[1]}分` : `${m[1]}m`, urgent: isUrgent };
-        return { text: eta.tti.slice(0, 8), urgent: isUrgent };
-    }
-    return { text: eta.time || '--', urgent: false };
 }
 
 export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }: FavoriteEtaCardProps) {
@@ -179,25 +157,27 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                 </div>
 
                 {/* Live inline ETA pills */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                     {isLoading ? (
                         <span className="shimmer" style={{ width: '48px', height: '20px', display: 'inline-block' }} />
                     ) : previewEtas && previewEtas.length > 0 ? (
                         previewEtas.slice(0, 2).map((eta, i) => {
-                            const pill = formatPill(eta, isTC);
+                            const urgency = getEtaUrgency(eta);
+                            const isArriving = urgency === 'arriving';
+                            const isSoon = urgency === 'soon';
                             return (
                                 <span
                                     key={eta.id}
                                     style={{
-                                        fontSize: i === 0 ? '0.8rem' : '0.72rem',
+                                        fontSize: i === 0 ? '0.82rem' : '0.72rem',
                                         fontWeight: i === 0 ? 800 : 600,
-                                        padding: i === 0 ? '0.18rem 0.45rem' : '0.16rem 0.35rem',
+                                        padding: i === 0 ? '0.18rem 0.46rem' : '0.16rem 0.36rem',
                                         borderRadius: '6px',
                                         background: i === 0
-                                            ? (pill.urgent ? 'rgba(16,185,129,0.18)' : 'rgba(59,130,246,0.16)')
-                                            : 'rgba(255,255,255,0.05)',
+                                            ? (isArriving ? 'rgba(16,185,129,0.18)' : isSoon ? 'rgba(245,158,11,0.16)' : 'rgba(59,130,246,0.14)')
+                                            : 'var(--drawer-bg)',
                                         color: i === 0
-                                            ? (pill.urgent ? '#10b981' : 'var(--text-color)')
+                                            ? (isArriving ? '#10b981' : isSoon ? 'var(--badge-ctb-text)' : 'var(--text-color)')
                                             : 'var(--text-muted)',
                                         whiteSpace: 'nowrap',
                                     }}

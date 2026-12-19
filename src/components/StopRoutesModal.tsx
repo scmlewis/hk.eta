@@ -8,7 +8,7 @@ import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
 import { formatEnglishTransitName } from '../utils/text';
-import { formatEtaText } from '../utils/etaFormat';
+import { formatEtaText, getEtaUrgency } from '../utils/etaFormat';
 import type { ETA } from '../types/eta';
 
 interface StopRoutesModalProps {
@@ -245,25 +245,27 @@ export default function StopRoutesModal({
                                         </div>
                                     </div>
 
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                                         {loadingEtas ? (
                                             <span className="shimmer" style={{ width: '44px', height: '20px', display: 'inline-block' }} />
                                         ) : liveEtas.length > 0 ? (
                                             liveEtas.slice(0, 2).map((eta, i) => {
-                                                const urgent = eta.status === 'ARRIVING' || eta.ttiMinutes === 0 || eta.ttiMinutes === 1;
+                                                const urgency = getEtaUrgency(eta);
+                                                const isArriving = urgency === 'arriving';
+                                                const isSoon = urgency === 'soon';
                                                 return (
                                                     <span
                                                         key={eta.id}
                                                         style={{
-                                                            fontSize: i === 0 ? '0.8rem' : '0.72rem',
+                                                            fontSize: i === 0 ? '0.82rem' : '0.72rem',
                                                             fontWeight: i === 0 ? 800 : 600,
-                                                            padding: '0.16rem 0.4rem',
+                                                            padding: '0.16rem 0.42rem',
                                                             borderRadius: '6px',
                                                             background: i === 0
-                                                                ? (urgent ? 'rgba(16,185,129,0.18)' : 'rgba(59,130,246,0.16)')
-                                                                : 'var(--surface-card)',
+                                                                ? (isArriving ? 'rgba(16,185,129,0.18)' : isSoon ? 'rgba(245,158,11,0.16)' : 'rgba(59,130,246,0.14)')
+                                                                : 'var(--drawer-bg)',
                                                             color: i === 0
-                                                                ? (urgent ? '#10b981' : 'var(--text-color)')
+                                                                ? (isArriving ? '#10b981' : isSoon ? 'var(--badge-ctb-text)' : 'var(--text-color)')
                                                                 : 'var(--text-muted)',
                                                             whiteSpace: 'nowrap',
                                                         }}

@@ -12,7 +12,7 @@ import { fetchMergedJointEta } from '../services/jointBusEta';
 import { fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbEta } from '../services/nlbApi';
 import { formatEnglishTransitName } from '../utils/text';
-import { formatEtaText } from '../utils/etaFormat';
+import { formatEtaText, getEtaUrgency } from '../utils/etaFormat';
 import type { ETA } from '../types/eta';
 
 export default function PinnedEtaBar() {
@@ -231,25 +231,27 @@ export default function PinnedEtaBar() {
                     </div>
 
                     {!minimized && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                             {isLoading ? (
                                 <span className="shimmer" style={{ width: '40px', height: '18px', display: 'inline-block' }} />
                             ) : etas && etas.length > 0 ? (
                                 etas.slice(0, 2).map((eta, i) => {
-                                    const urgent = eta.status === 'ARRIVING' || eta.ttiMinutes === 0 || eta.ttiMinutes === 1;
+                                    const urgency = getEtaUrgency(eta);
+                                    const isArriving = urgency === 'arriving';
+                                    const isSoon = urgency === 'soon';
                                     return (
                                         <span
                                             key={eta.id}
                                             style={{
-                                                fontSize: i === 0 ? '0.78rem' : '0.7rem',
+                                                fontSize: i === 0 ? '0.8rem' : '0.7rem',
                                                 fontWeight: i === 0 ? 800 : 600,
-                                                padding: '0.12rem 0.38rem',
+                                                padding: '0.12rem 0.4rem',
                                                 borderRadius: '5px',
                                                 background: i === 0
-                                                    ? (urgent ? 'rgba(16,185,129,0.2)' : 'rgba(59,130,246,0.18)')
+                                                    ? (isArriving ? 'rgba(16,185,129,0.2)' : isSoon ? 'rgba(245,158,11,0.18)' : 'rgba(59,130,246,0.16)')
                                                     : 'var(--surface-card)',
                                                 color: i === 0
-                                                    ? (urgent ? '#10b981' : 'var(--text-color)')
+                                                    ? (isArriving ? '#10b981' : isSoon ? 'var(--badge-ctb-text)' : 'var(--text-color)')
                                                     : 'var(--text-muted)',
                                                 whiteSpace: 'nowrap',
                                             }}

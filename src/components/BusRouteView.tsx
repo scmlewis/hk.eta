@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Layers, Loader2, LocateFixed, Map as MapIcon, Pin, RotateCw, Share2, Star } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Clock, Layers, Loader2, LocateFixed, Map as MapIcon, Pin, RotateCw, Share2, Star } from 'lucide-react';
 import { useAppStore, getStationFavoriteKey, type ActiveBusRoute } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import { QUERY_CONFIG } from '../constants/config';
@@ -15,7 +15,7 @@ import { getMtrBusDirections } from '../services/mtrBusRoute';
 import { fetchMergedJointEta } from '../services/jointBusEta';
 import { getCurrentPosition, haversineDistanceKm } from '../utils/geolocation';
 import { formatEnglishTransitName } from '../utils/text';
-import { formatEtaText } from '../utils/etaFormat';
+import { formatEtaText, formatUpdatedClock, getEtaUrgency, getHeadwayGapMinutes } from '../utils/etaFormat';
 import StopRoutesModal from './StopRoutesModal';
 import type { ETA, Station } from '../types/eta';
 
@@ -60,6 +60,7 @@ function InlineStopEta({
         isError: mtrBusError,
         refetch: refetchMtrBus,
         isFetching: mtrBusFetching,
+        dataUpdatedAt: mtrBusUpdatedAt,
     } = useQuery({
         queryKey: ['mtr-bus-route-eta', route.route, language],
         queryFn: () => fetchBus(route.route, language),
@@ -86,7 +87,14 @@ function InlineStopEta({
         [route, stop.id, stop.seq, language]
     );
 
-    const { data: nonMtrData, isLoading: nonMtrLoading, isError: nonMtrError, refetch: refetchNonMtr, isFetching: nonMtrFetching } = useQuery<{ etas: ETA[]; message?: string; isMerged?: boolean }, Error>({
+    const {
+        data: nonMtrData,
+        isLoading: nonMtrLoading,
+        isError: nonMtrError,
+        refetch: refetchNonMtr,
+        isFetching: nonMtrFetching,
+        dataUpdatedAt: nonMtrUpdatedAt,
+    } = useQuery<{ etas: ETA[]; message?: string; isMerged?: boolean }, Error>({
         queryKey,
         enabled: !isMtrBus,
         queryFn: async () => {
@@ -149,20 +157,45 @@ function InlineStopEta({
     const isError = isMtrBus ? mtrBusError : nonMtrError;
     const isFetching = isMtrBus ? mtrBusFetching : nonMtrFetching;
     const refetch = isMtrBus ? refetchMtrBus : refetchNonMtr;
+    const updatedAt = isMtrBus ? mtrBusUpdatedAt : nonMtrUpdatedAt;
+    const updatedClock = updatedAt ? formatUpdatedClock(updatedAt) : '';
 
     if (isLoading) {
         return (
-            <div style={{ padding: '0.75rem 1rem 0.75rem 2.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.82rem', background: 'var(--drawer-bg)' }}>
-                <Loader2 size={14} className="spin" />
-                <span>{isTC ? '讀取到站時間...' : 'Loading live arrivals...'}</span>
+            <div style={{ padding: '0.65rem 0.85rem 0.75rem 2.4rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', background: 'var(--drawer-bg)', borderTop: '1px solid var(--border-color)' }}>
+                <div className="shimmer" style={{ height: '50px', borderRadius: '10px', width: '100%' }} />
+                <div className="shimmer" style={{ height: '34px', borderRadius: '8px', width: '100%' }} />
+                <div className="shimmer" style={{ height: '34px', borderRadius: '8px', width: '82%' }} />
             </div>
         );
     }
 
     if (isError) {
         return (
-            <div style={{ padding: '0.7rem 1rem 0.7rem 2.75rem', color: 'var(--badge-kmb-text)', fontSize: '0.8rem', background: 'var(--drawer-bg)' }}>
-                {isTC ? '暫時未能讀取到站時間' : 'Unable to load arrivals'}
+            <div style={{ padding: '0.7rem 0.9rem 0.75rem 2.4rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', color: 'var(--badge-kmb-text)', fontSize: '0.82rem', background: 'var(--drawer-bg)', borderTop: '1px solid var(--border-color)' }}>
+                <span>{isTC ? '暫時未能讀取到站時間' : 'Unable to load arrivals'}</span>
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        refetch();
+                    }}
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        padding: '0.25rem 0.55rem',
+                        borderRadius: '6px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--surface-card)',
+                        color: 'var(--text-color)',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                    }}
+                >
+                    <RotateCw size={12} />
+                    <span>{isTC ? '重試' : 'Retry'}</span>
+                </button>
             </div>
         );
     }
@@ -170,13 +203,20 @@ function InlineStopEta({
     const etas = (data?.etas ?? []).slice(0, 4);
 
     return (
-        <div style={{ padding: '0.55rem 0.85rem 0.75rem 2.4rem', background: 'var(--drawer-bg)', borderTop: '1px solid var(--border-color)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    {data?.isMerged
-                        ? (isTC ? '九巴 · 城巴合併班次' : 'Merged KMB · CTB')
-                        : (isTC ? '即將到站' : 'Upcoming Arrivals')}
-                </span>
+        <div style={{ padding: '0.6rem 0.85rem 0.8rem 2.35rem', background: 'var(--drawer-bg)', borderTop: '1px solid var(--border-color)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', marginBottom: '0.48rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        {data?.isMerged
+                            ? (isTC ? '九巴 · 城巴合併班次' : 'Merged KMB · CTB')
+                            : (isTC ? '即將到站' : 'Upcoming Arrivals')}
+                    </span>
+                    {updatedClock && (
+                        <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', opacity: 0.72, fontVariantNumeric: 'tabular-nums' }}>
+                            · {updatedClock}
+                        </span>
+                    )}
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0 }}>
                     {onOpenAllRoutes && (
                         <button
@@ -242,17 +282,132 @@ function InlineStopEta({
             </div>
 
             {etas.length === 0 ? (
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.2rem 0' }}>
-                    {data?.message || (isTC ? '暫無班次資料' : 'No upcoming departures')}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.45rem 0.65rem', borderRadius: '8px', background: 'var(--surface-card)', border: '1px dashed var(--border-color)' }}>
+                    <Clock size={14} style={{ opacity: 0.7, flexShrink: 0 }} />
+                    <span>{data?.message || (isTC ? '暫無班次資料' : 'No upcoming departures')}</span>
                 </div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontVariantNumeric: 'tabular-nums' }}>
                     {etas.map((eta, idx) => {
                         const isFirst = idx === 0;
-                        const isArriving = eta.status === 'ARRIVING' || eta.ttiMinutes === 0;
+                        const urgency = getEtaUrgency(eta);
+                        const isArriving = urgency === 'arriving';
+                        const isSoon = urgency === 'soon';
+                        const gapMins = idx > 0 ? getHeadwayGapMinutes(eta, etas[idx - 1]) : null;
                         const opColor = eta.operator === 'CTB' ? 'var(--badge-ctb-text)' : eta.operator === 'KMB' ? 'var(--badge-kmb-text)' : undefined;
                         const opBg = eta.operator === 'CTB' ? 'rgba(234,179,8,0.16)' : eta.operator === 'KMB' ? 'rgba(239,68,68,0.14)' : undefined;
                         const opLabel = eta.operator === 'CTB' ? (isTC ? '城巴' : 'CTB') : eta.operator === 'KMB' ? (isTC ? '九巴' : 'KMB') : null;
+
+                        const heroBg = isArriving
+                            ? 'rgba(16, 185, 129, 0.12)'
+                            : isSoon
+                                ? 'rgba(245, 158, 11, 0.11)'
+                                : 'rgba(59, 130, 246, 0.1)';
+                        const heroBorder = isArriving
+                            ? '1px solid rgba(16, 185, 129, 0.34)'
+                            : isSoon
+                                ? '1px solid rgba(245, 158, 11, 0.34)'
+                                : '1px solid rgba(59, 130, 246, 0.26)';
+                        const waitColor = isArriving
+                            ? '#10b981'
+                            : isSoon
+                                ? 'var(--badge-ctb-text)'
+                                : 'var(--text-color)';
+
+                        const cleanRemark = eta.remark && !/scheduled|原定班次/i.test(eta.remark) ? eta.remark : undefined;
+
+                        if (isFirst) {
+                            const hasNumeric = typeof eta.ttiMinutes === 'number';
+                            return (
+                                <div
+                                    key={eta.id}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '0.6rem',
+                                        padding: '0.52rem 0.72rem',
+                                        borderRadius: '10px',
+                                        background: heroBg,
+                                        border: heroBorder,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', minWidth: 0, flexWrap: 'wrap' }}>
+                                        {isArriving ? (
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '1.08rem', fontWeight: 800, color: '#10b981' }}>
+                                                <span className="live-dot" style={{ width: '7px', height: '7px' }} />
+                                                {isTC ? '即將抵達' : 'Arriving'}
+                                            </span>
+                                        ) : etaFormat === 'clock' && eta.time ? (
+                                            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '0.4rem' }}>
+                                                <span style={{ fontSize: '1.35rem', fontWeight: 800, lineHeight: 1.05, color: waitColor }}>
+                                                    {eta.time}
+                                                </span>
+                                                {hasNumeric && (
+                                                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                                                        {isTC ? `${eta.ttiMinutes} 分鐘` : `${eta.ttiMinutes} min`}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        ) : hasNumeric ? (
+                                            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '0.22rem' }}>
+                                                <span style={{ fontSize: '1.52rem', fontWeight: 800, lineHeight: 1, letterSpacing: '-0.02em', color: waitColor }}>
+                                                    {eta.ttiMinutes}
+                                                </span>
+                                                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                                                    {isTC ? '分鐘' : 'min'}
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <span style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-color)' }}>
+                                                {formatEtaText(eta, etaFormat, isTC, false)}
+                                            </span>
+                                        )}
+
+                                        {eta.time && etaFormat !== 'clock' && (
+                                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                                {eta.time}
+                                            </span>
+                                        )}
+
+                                        {route.isJointKmbCtb && opLabel && (
+                                            <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '1px 6px', borderRadius: '4px', background: opBg, color: opColor }}>
+                                                {opLabel}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.2rem', flexShrink: 0 }}>
+                                        {(hasNumeric || eta.isScheduled) && (
+                                            <span
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '0.28rem',
+                                                    fontSize: '0.68rem',
+                                                    fontWeight: 700,
+                                                    padding: '2px 7px',
+                                                    borderRadius: '999px',
+                                                    background: eta.isScheduled ? 'var(--surface-card)' : 'rgba(16,185,129,0.14)',
+                                                    border: eta.isScheduled ? '1px dashed var(--border-color)' : '1px solid rgba(16,185,129,0.28)',
+                                                    color: eta.isScheduled ? 'var(--text-muted)' : '#10b981',
+                                                }}
+                                            >
+                                                {!eta.isScheduled && (
+                                                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#10b981' }} />
+                                                )}
+                                                {eta.isScheduled ? (isTC ? '預定班次' : 'Sched') : (isTC ? '實時' : 'Live')}
+                                            </span>
+                                        )}
+                                        {cleanRemark && hasNumeric && (
+                                            <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)', maxWidth: '125px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                {cleanRemark}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        }
 
                         return (
                             <div
@@ -262,40 +417,60 @@ function InlineStopEta({
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
                                     gap: '0.5rem',
-                                    padding: isFirst ? '0.42rem 0.6rem' : '0.28rem 0.6rem',
+                                    padding: '0.32rem 0.68rem',
                                     borderRadius: '8px',
-                                    background: isFirst ? 'rgba(59, 130, 246, 0.1)' : 'var(--surface-card)',
-                                    border: isFirst ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid var(--border-color)',
+                                    background: 'var(--surface-card)',
+                                    border: '1px solid var(--border-color)',
                                 }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                                    <span style={{ fontSize: isFirst ? '1.02rem' : '0.9rem', fontWeight: isFirst ? 800 : 700, color: isArriving ? '#10b981' : 'var(--text-color)', minWidth: '58px' }}>
+                                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', opacity: 0.65, width: '14px' }}>
+                                        {idx + 1}
+                                    </span>
+                                    <span style={{ fontSize: '0.9rem', fontWeight: 700, color: waitColor, minWidth: '54px' }}>
                                         {formatEtaText(eta, etaFormat, isTC, false)}
                                     </span>
                                     {eta.time && etaFormat === 'relative' && (
-                                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                        <span style={{ fontSize: '0.77rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                                             {eta.time}
                                         </span>
                                     )}
+                                    {gapMins !== null && (
+                                        <span
+                                            title={isTC ? `與前車相隔 ${gapMins} 分鐘` : `${gapMins} min after previous bus`}
+                                            style={{
+                                                fontSize: '0.66rem',
+                                                fontWeight: 600,
+                                                color: 'var(--text-muted)',
+                                                opacity: 0.78,
+                                                padding: '0 4px',
+                                                borderRadius: '4px',
+                                                background: 'var(--drawer-bg)',
+                                            }}
+                                        >
+                                            +{gapMins}{isTC ? '分' : 'm'}
+                                        </span>
+                                    )}
                                     {route.isJointKmbCtb && opLabel && (
-                                        <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', background: opBg, color: opColor }}>
+                                        <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', background: opBg, color: opColor }}>
                                             {opLabel}
                                         </span>
                                     )}
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                                    {eta.remark && !/scheduled|原定班次/i.test(eta.remark) && typeof eta.ttiMinutes === 'number' && (
-                                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {eta.remark}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', flexShrink: 0 }}>
+                                    {cleanRemark && typeof eta.ttiMinutes === 'number' && (
+                                        <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            {cleanRemark}
                                         </span>
                                     )}
                                     {(typeof eta.ttiMinutes === 'number' || eta.isScheduled) && (
                                         <span style={{
-                                            fontSize: '0.68rem',
+                                            fontSize: '0.66rem',
                                             fontWeight: 600,
                                             padding: '1px 6px',
-                                            borderRadius: '4px',
-                                            background: eta.isScheduled ? 'rgba(255,255,255,0.06)' : 'rgba(16,185,129,0.12)',
+                                            borderRadius: '999px',
+                                            background: eta.isScheduled ? 'transparent' : 'rgba(16,185,129,0.1)',
+                                            border: eta.isScheduled ? '1px dashed var(--border-color)' : '1px solid rgba(16,185,129,0.22)',
                                             color: eta.isScheduled ? 'var(--text-muted)' : '#10b981',
                                         }}>
                                             {eta.isScheduled ? (isTC ? '預定' : 'Sched') : (isTC ? '實時' : 'Live')}

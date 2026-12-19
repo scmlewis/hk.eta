@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { formatEtaText, getAutoCommuteGroup } from './etaFormat';
+import {
+    formatEtaText,
+    formatUpdatedClock,
+    getAutoCommuteGroup,
+    getEtaUrgency,
+    getHeadwayGapMinutes,
+} from './etaFormat';
 
 describe('formatEtaText', () => {
     const sampleEta = {
@@ -30,6 +36,27 @@ describe('formatEtaText', () => {
         const due = { tti: '0 min', ttiMinutes: 0, time: '19:37', status: 'ARRIVING' as const };
         expect(formatEtaText(due, 'relative', false)).toBe('Due');
         expect(formatEtaText(due, 'relative', true)).toBe('即將');
+    });
+});
+
+describe('getEtaUrgency & getHeadwayGapMinutes', () => {
+    it('classifies arriving, soon (1-3m), normal (4+m), and none', () => {
+        expect(getEtaUrgency({ ttiMinutes: 0, status: 'ARRIVING' })).toBe('arriving');
+        expect(getEtaUrgency({ ttiMinutes: 2, status: 'IN_SERVICE' })).toBe('soon');
+        expect(getEtaUrgency({ ttiMinutes: 3, status: 'IN_SERVICE' })).toBe('soon');
+        expect(getEtaUrgency({ ttiMinutes: 4, status: 'IN_SERVICE' })).toBe('normal');
+        expect(getEtaUrgency({ ttiMinutes: null, status: 'UNKNOWN' })).toBe('none');
+    });
+
+    it('computes positive headway gaps between consecutive departures', () => {
+        expect(getHeadwayGapMinutes({ ttiMinutes: 14 }, { ttiMinutes: 5 })).toBe(9);
+        expect(getHeadwayGapMinutes({ ttiMinutes: 5 }, { ttiMinutes: 5 })).toBeNull();
+        expect(getHeadwayGapMinutes({ ttiMinutes: null }, { ttiMinutes: 5 })).toBeNull();
+    });
+
+    it('formats HKT updated clock string', () => {
+        expect(formatUpdatedClock(0)).toBe('');
+        expect(formatUpdatedClock(Date.UTC(2026, 11, 19, 11, 31, 8))).toBe('19:31:08');
     });
 });
 

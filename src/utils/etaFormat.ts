@@ -1,6 +1,49 @@
 import type { ETA } from '../types/eta';
 import type { EtaFormat } from '../store/useAppStore';
 
+export type EtaUrgency = 'arriving' | 'soon' | 'normal' | 'none';
+
+/** Classifies arrival urgency for consistent visual emphasis across all ETA views. */
+export function getEtaUrgency(
+    eta: Pick<ETA, 'ttiMinutes' | 'status'>
+): EtaUrgency {
+    if (eta.status === 'ARRIVING' || eta.status === 'DEPARTING' || eta.ttiMinutes === 0) {
+        return 'arriving';
+    }
+    if (typeof eta.ttiMinutes === 'number') {
+        return eta.ttiMinutes <= 3 ? 'soon' : 'normal';
+    }
+    return 'none';
+}
+
+/** Computes the headway gap in minutes between two consecutive arrivals, or null if not meaningful. */
+export function getHeadwayGapMinutes(
+    current: Pick<ETA, 'ttiMinutes'>,
+    previous?: Pick<ETA, 'ttiMinutes'>
+): number | null {
+    if (
+        !previous ||
+        typeof current.ttiMinutes !== 'number' ||
+        typeof previous.ttiMinutes !== 'number'
+    ) {
+        return null;
+    }
+    const gap = current.ttiMinutes - previous.ttiMinutes;
+    return gap > 0 ? gap : null;
+}
+
+/** Formats a query timestamp (ms) into HH:MM:SS in Hong Kong Time. */
+export function formatUpdatedClock(timestampMs: number): string {
+    if (!timestampMs || !Number.isFinite(timestampMs)) return '';
+    return new Date(timestampMs).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+        timeZone: 'Asia/Hong_Kong',
+    });
+}
+
 /**
  * Formats an ETA arrival for display according to user's preferred format:
  * - 'relative': "5 min" / "5 分鐘" (or "Due" / "即將")
