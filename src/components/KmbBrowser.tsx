@@ -79,7 +79,7 @@ export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }:
 
     if (isError) {
         return (
-            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: '#fca5a5' }}>
+            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--error-text)' }}>
                 <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>
                     {isTC ? '無法載入九巴路線資料' : 'Failed to load KMB route catalog'}
                 </div>
@@ -176,7 +176,7 @@ export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                             justifyContent: 'space-between',
                             gap: '0.75rem',
                             textAlign: 'left',
-                            color: 'white',
+                            color: 'var(--text-color)',
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
@@ -187,7 +187,7 @@ export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                     borderRadius: '8px',
                                     background: 'rgba(239, 68, 68, 0.16)',
                                     border: '1px solid rgba(239, 68, 68, 0.35)',
-                                    color: '#fca5a5',
+                                    color: 'var(--badge-kmb-text)',
                                     fontWeight: 800,
                                     fontSize: '0.92rem',
                                     textAlign: 'center',
@@ -203,12 +203,12 @@ export default function KmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                 <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     {isTC ? `由 ${orig}` : `From ${orig}`}
                                     {route.serviceType !== '1' && (
-                                        <span style={{ marginLeft: '0.4rem', color: '#fbbf24' }}>
+                                        <span style={{ marginLeft: '0.4rem', color: 'var(--warning-text)' }}>
                                             {isTC ? '· 特別班次' : '· Special'}
                                         </span>
                                     )}
                                     {isJoint && (
-                                        <span style={{ marginLeft: '0.4rem', color: '#fde047', fontWeight: 700 }}>
+                                        <span style={{ marginLeft: '0.4rem', color: 'var(--badge-ctb-text)', fontWeight: 700 }}>
                                             {isTC ? '· 城巴聯營' : '· Joint CTB'}
                                         </span>
                                     )}

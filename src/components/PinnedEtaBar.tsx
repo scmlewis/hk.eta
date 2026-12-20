@@ -13,6 +13,8 @@ import { fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbEta } from '../services/nlbApi';
 import { formatEnglishTransitName } from '../utils/text';
 import { formatEtaText, getEtaUrgency } from '../utils/etaFormat';
+import { getLineColor } from '../constants/mtrData';
+import { LrtRouteBadge, MtrLineBadge, TransitModeIcon } from './icons/TransitIcons';
 import type { ETA } from '../types/eta';
 
 export default function PinnedEtaBar() {
@@ -210,20 +212,31 @@ export default function PinnedEtaBar() {
                 >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
                         <Pin size={13} color={accent} style={{ flexShrink: 0 }} />
-                        {pinnedStop.line && (
+                        {pinnedStop.mode === 'MTR' && pinnedStop.line ? (
+                            <MtrLineBadge lineCode={pinnedStop.line} color={getLineColor(pinnedStop.line)} size="sm" />
+                        ) : pinnedStop.mode === 'LRT' && pinnedStop.line ? (
+                            <LrtRouteBadge routeNo={pinnedStop.line} color={getLineColor(pinnedStop.line)} size="sm" />
+                        ) : pinnedStop.line ? (
                             <span
                                 style={{
-                                    padding: '0.1rem 0.35rem',
-                                    borderRadius: '5px',
-                                    border: `1px solid ${accent}`,
-                                    color: accent,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.24rem',
+                                    padding: '0.12rem 0.38rem',
+                                    borderRadius: '6px',
+                                    background: 'var(--drawer-bg)',
+                                    border: `1.5px solid ${accent}`,
+                                    color: 'var(--text-color)',
                                     fontWeight: 800,
                                     fontSize: '0.76rem',
                                     flexShrink: 0,
                                 }}
                             >
-                                {pinnedStop.line}
+                                <TransitModeIcon mode={pinnedStop.mode} size={12} color={accent} />
+                                <span>{pinnedStop.line}</span>
                             </span>
+                        ) : (
+                            <TransitModeIcon mode={pinnedStop.mode} size={15} color={accent} />
                         )}
                         <span style={{ fontSize: '0.82rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {stopName}
@@ -248,10 +261,10 @@ export default function PinnedEtaBar() {
                                                 padding: '0.12rem 0.4rem',
                                                 borderRadius: '5px',
                                                 background: i === 0
-                                                    ? (isArriving ? 'rgba(16,185,129,0.2)' : isSoon ? 'rgba(245,158,11,0.18)' : 'rgba(59,130,246,0.16)')
-                                                    : 'var(--surface-card)',
+                                                    ? (isArriving ? 'var(--arriving-bg)' : isSoon ? 'var(--warning-bg)' : 'rgba(59,130,246,0.16)')
+                                                    : 'var(--drawer-bg)',
                                                 color: i === 0
-                                                    ? (isArriving ? '#10b981' : isSoon ? 'var(--badge-ctb-text)' : 'var(--text-color)')
+                                                    ? (isArriving ? 'var(--arriving-text)' : isSoon ? 'var(--warning-text)' : 'var(--text-color)')
                                                     : 'var(--text-muted)',
                                                 whiteSpace: 'nowrap',
                                             }}

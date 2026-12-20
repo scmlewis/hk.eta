@@ -78,7 +78,7 @@ export default function CtbBrowser({ searchQuery, onClearSearch, compactLimit }:
 
     if (isError) {
         return (
-            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: '#fca5a5' }}>
+            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--error-text)' }}>
                 <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>
                     {isTC ? '無法載入城巴路線資料' : 'Failed to load Citybus route catalog'}
                 </div>
@@ -174,7 +174,7 @@ export default function CtbBrowser({ searchQuery, onClearSearch, compactLimit }:
                             justifyContent: 'space-between',
                             gap: '0.75rem',
                             textAlign: 'left',
-                            color: 'white',
+                            color: 'var(--text-color)',
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
@@ -185,7 +185,7 @@ export default function CtbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                     borderRadius: '8px',
                                     background: 'rgba(234, 179, 8, 0.16)',
                                     border: '1px solid rgba(234, 179, 8, 0.35)',
-                                    color: '#fde047',
+                                    color: 'var(--badge-ctb-text)',
                                     fontWeight: 800,
                                     fontSize: '0.92rem',
                                     textAlign: 'center',
@@ -207,7 +207,7 @@ export default function CtbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                         padding: '0.05rem 0.4rem',
                                         borderRadius: '5px',
                                         background: 'rgba(239, 68, 68, 0.15)',
-                                        color: '#fca5a5',
+                                        color: 'var(--badge-kmb-text)',
                                         border: '1px solid rgba(239, 68, 68, 0.25)',
                                     }}>
                                         {isTC ? '九巴 · 城巴聯營' : 'Joint KMB · CTB'}

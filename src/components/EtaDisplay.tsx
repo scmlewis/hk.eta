@@ -15,6 +15,7 @@ import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
 import { Search } from 'lucide-react';
 import EtaSkeleton from './Skeleton';
+import { getContrastTextColor } from '../utils/contrast';
 
 // Type for API responses based on transport mode
 type MTRResponse = { up: ETA[], down: ETA[], offline?: boolean, delayed?: boolean, message?: string, serviceStatus?: { isDelayed: boolean; isSpecial: boolean; message?: string; alertUrl?: string } };
@@ -55,12 +56,12 @@ function NoMatchCard({ lang }: { lang: 'en' | 'tc' }) {
         <div style={{
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem',
             padding: '1.5rem 1rem', marginTop: '0.5rem',
-            background: 'var(--glass-bg, rgba(255,255,255,0.06))',
-            borderRadius: '0.75rem', border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
+            background: 'var(--surface-card)',
+            borderRadius: '0.75rem', border: '1px solid var(--border-color)',
             textAlign: 'center',
         }}>
             <Search size={32} style={{ color: 'var(--text-muted)', opacity: 0.7 }} />
-            <p style={{ margin: 0, fontWeight: 600, color: 'var(--text-primary, inherit)' }}>{lines.title}</p>
+            <p style={{ margin: 0, fontWeight: 600, color: 'var(--text-color)' }}>{lines.title}</p>
             <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)', maxWidth: '22rem' }}>{lines.hint}</p>
         </div>
     );
@@ -244,10 +245,10 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
     };
 
     if (isLoading) return <EtaSkeleton title={resolvedStationName} />;
-    if (isError) return <div className="glass-card animate-fade-in" style={{ color: '#ef4444', textAlign: 'center', padding: '2rem' }}>
-        <div style={{ marginBottom: '0.5rem', fontWeight: 600 }}>{lang === 'tc' ? '載入資料失敗' : 'Error loading data'}</div>
-        <div style={{ fontSize: '0.85rem', color: '#ff6b6b' }}>{(error as Error).message}</div>
-        {typeof error?.cause === 'string' && <div style={{ fontSize: '0.8rem', marginTop: '0.5rem', color: '#ffa8a8' }}>{error.cause}</div>}
+    if (isError) return <div className="glass-card animate-fade-in" style={{ color: 'var(--error-text)', background: 'var(--error-bg)', textAlign: 'center', padding: '2rem' }}>
+        <div style={{ marginBottom: '0.5rem', fontWeight: 700 }}>{lang === 'tc' ? '載入資料失敗' : 'Error loading data'}</div>
+        <div style={{ fontSize: '0.85rem', color: 'var(--error-text)' }}>{(error as Error).message}</div>
+        {typeof error?.cause === 'string' && <div style={{ fontSize: '0.8rem', marginTop: '0.5rem', color: 'var(--text-muted)' }}>{error.cause}</div>}
     </div>;
 
     const renderContent = () => {
@@ -288,10 +289,10 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
             }
             const currentColor = effectiveLine ? getLineColor(effectiveLine) : 'var(--mtr-color)';
             const delayBanner = data.delayed ? (
-                <div className="line-status-banner delay" style={{ background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: '8px', padding: '0.5rem 0.85rem', marginBottom: '0.5rem', fontSize: '0.82rem', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="line-status-banner delay" style={{ background: 'var(--warning-bg)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: '8px', padding: '0.5rem 0.85rem', marginBottom: '0.5rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--warning-text)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <span>⚠️</span>
                     <span>{lang === 'tc' ? '服務延誤' : 'Service delay in progress'}</span>
-                    {data.message && <span style={{ opacity: 0.8, marginLeft: '0.2rem' }}>— {data.message}</span>}
+                    {data.message && <span style={{ opacity: 0.85, marginLeft: '0.2rem' }}>— {data.message}</span>}
                 </div>
             ) : null;
             const selectedDest = selectedFilterIndex !== null ? destinations[selectedFilterIndex] : null;
@@ -486,24 +487,39 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
         <div style={{ marginTop: '0.15rem' }} className="animate-fade-in">
             {/* Interchange line tabs */}
             {interchangeLines && interchangeLines.length > 1 && (
-                <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.6rem', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '0.2rem' }}>
+                <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.6rem', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '0.2rem' }}>
                     {interchangeLines.map(il => {
                         const isActive = activeLine === il.lineCode;
                         const lineLabel = lang === 'tc' ? il.lineNameTc : il.lineNameEn;
+                        const activeText = getContrastTextColor(il.lineColor);
                         return (
                             <button
                                 key={il.lineCode}
                                 type="button"
                                 onClick={() => { setActiveLine(il.lineCode); setSelectedFilterIndex(null); }}
                                 style={{
-                                    padding: '0.4rem 0.85rem', borderRadius: '20px', border: 'none', cursor: 'pointer',
-                                    fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap', transition: 'all 0.15s',
-                                    background: isActive ? il.lineColor : 'rgba(255,255,255,0.06)',
-                                    color: isActive ? '#fff' : 'var(--text-muted)',
+                                    display: 'inline-flex', alignItems: 'center', gap: '0.38rem',
+                                    padding: '0.42rem 0.8rem', borderRadius: '999px',
+                                    border: isActive ? `1.5px solid ${il.lineColor}` : '1px solid var(--border-color)',
+                                    cursor: 'pointer',
+                                    fontSize: '0.8rem', fontWeight: 700, whiteSpace: 'nowrap', transition: 'all 0.15s',
+                                    background: isActive ? il.lineColor : 'var(--surface-card)',
+                                    color: isActive ? activeText : 'var(--text-color)',
                                     boxShadow: isActive ? `0 2px 8px ${il.lineColor}44` : 'none',
                                 }}
                             >
-                                {lineLabel}
+                                <span
+                                    aria-hidden="true"
+                                    style={{
+                                        width: '8px',
+                                        height: '8px',
+                                        borderRadius: '50%',
+                                        background: isActive ? activeText : il.lineColor,
+                                        opacity: isActive ? 0.85 : 1,
+                                        flexShrink: 0,
+                                    }}
+                                />
+                                <span>{lineLabel}</span>
                             </button>
                         );
                     })}

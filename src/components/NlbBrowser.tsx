@@ -60,7 +60,7 @@ export default function NlbBrowser({ searchQuery, onClearSearch, compactLimit }:
 
     if (isError) {
         return (
-            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: '#fca5a5' }}>
+            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--error-text)' }}>
                 <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>
                     {isTC ? '無法載入嶼巴路線資料' : 'Failed to load NLB route catalog'}
                 </div>
@@ -150,7 +150,7 @@ export default function NlbBrowser({ searchQuery, onClearSearch, compactLimit }:
                             justifyContent: 'space-between',
                             gap: '0.75rem',
                             textAlign: 'left',
-                            color: 'white',
+                            color: 'var(--text-color)',
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
@@ -161,7 +161,7 @@ export default function NlbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                     borderRadius: '8px',
                                     background: 'rgba(6, 182, 212, 0.16)',
                                     border: '1px solid rgba(6, 182, 212, 0.35)',
-                                    color: '#67e8f9',
+                                    color: 'var(--badge-nlb-text)',
                                     fontWeight: 800,
                                     fontSize: '0.92rem',
                                     textAlign: 'center',
@@ -175,7 +175,7 @@ export default function NlbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                     {routeName}
                                 </div>
                                 {(route.overnight || route.special) && (
-                                    <div style={{ fontSize: '0.72rem', color: '#fbbf24' }}>
+                                    <div style={{ fontSize: '0.72rem', color: 'var(--warning-text)' }}>
                                         {route.overnight ? (isTC ? '通宵班次' : 'Overnight') : ''}
                                         {route.overnight && route.special ? ' · ' : ''}
                                         {route.special ? (isTC ? '特別班次' : 'Special') : ''}

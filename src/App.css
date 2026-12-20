@@ -5,6 +5,8 @@
   --app-header-height: 56px;
   --surface-card: rgba(255, 255, 255, 0.04);
   --card-bg: rgba(255, 255, 255, 0.04);
+  --surface-elevated: rgba(255, 255, 255, 0.06);
+  --surface-hover: rgba(255, 255, 255, 0.06);
   --header-bg: rgba(11, 15, 26, 0.84);
   --nav-bg: rgba(15, 23, 42, 0.92);
   --keypad-key-bg: rgba(255, 255, 255, 0.08);
@@ -15,10 +17,21 @@
   --badge-bus-text: #6ee7b7;
   --badge-gmb-text: #86efac;
   --text-color: #f1f5f9;
+  --text-primary: #f1f5f9;
   --text-muted: #94a3b8;
-  --border-color: rgba(255, 255, 255, 0.08);
+  --border-color: rgba(255, 255, 255, 0.09);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --arriving-text: #10b981;
+  --arriving-bg: rgba(16, 185, 129, 0.16);
+  --warning-text: #fbbf24;
+  --warning-bg: rgba(245, 158, 11, 0.15);
+  --error-text: #fca5a5;
+  --error-bg: rgba(239, 68, 68, 0.14);
+  --highlight-row-bg: rgba(59, 130, 246, 0.08);
+  --highlight-row-border: rgba(59, 130, 246, 0.22);
+  --highlight-row-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
   --mtr-color: #e11d48;
-  --lrt-color: #f59e0b;
+  --lrt-color: #d97706;
   --bus-color: #10b981;
   --kmb-color: #ef4444;
   --ctb-color: #eab308;
@@ -30,18 +43,38 @@
   --bg-color: #f1f5f9;
   --surface-card: #ffffff;
   --card-bg: #ffffff;
-  --header-bg: rgba(248, 250, 252, 0.9);
-  --nav-bg: rgba(255, 255, 255, 0.95);
+  --surface-elevated: #f8fafc;
+  --surface-hover: rgba(15, 23, 42, 0.045);
+  --header-bg: rgba(248, 250, 252, 0.92);
+  --nav-bg: rgba(255, 255, 255, 0.96);
   --keypad-key-bg: #f1f5f9;
   --drawer-bg: #f8fafc;
   --badge-kmb-text: #b91c1c;
-  --badge-ctb-text: #a16207;
+  --badge-ctb-text: #92400e;
   --badge-nlb-text: #0e7490;
   --badge-bus-text: #047857;
   --badge-gmb-text: #15803d;
   --text-color: #0f172a;
+  --text-primary: #0f172a;
   --text-muted: #475569;
-  --border-color: rgba(15, 23, 42, 0.1);
+  --border-color: rgba(15, 23, 42, 0.11);
+  --border-subtle: rgba(15, 23, 42, 0.07);
+  --arriving-text: #047857;
+  --arriving-bg: rgba(5, 150, 105, 0.12);
+  --warning-text: #b45309;
+  --warning-bg: rgba(217, 119, 6, 0.12);
+  --error-text: #b91c1c;
+  --error-bg: rgba(220, 38, 38, 0.08);
+  --highlight-row-bg: rgba(37, 99, 235, 0.06);
+  --highlight-row-border: rgba(37, 99, 235, 0.22);
+  --highlight-row-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --mtr-color: #be123c;
+  --lrt-color: #b45309;
+  --bus-color: #047857;
+  --kmb-color: #dc2626;
+  --ctb-color: #b45309;
+  --gmb-color: #15803d;
+  --nlb-color: #0e7490;
 }
 
 [data-theme="light"] .app-header {
@@ -220,8 +253,9 @@ body {
 }
 
 .eta-row-highlight {
-  background: rgba(59, 130, 246, 0.06) !important;
-  border: 1px solid rgba(59, 130, 246, 0.15) !important;
+  background: var(--highlight-row-bg) !important;
+  border: 1px solid var(--highlight-row-border) !important;
+  box-shadow: var(--highlight-row-shadow) !important;
 }
 
 /* Buttons */
@@ -368,6 +402,9 @@ body {
 }
 
 .filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
   padding: 0.55rem 1rem;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
@@ -631,12 +668,7 @@ button,
   }
 }
 
-/* Light mode glass card adjustment */
-@media (prefers-color-scheme: light) {
-  .glass-card {
-    background: rgba(255, 255, 255, 0.12);
-  }
-}
+/* Explicit [data-theme="light"] tokens handle light mode cards cleanly without conflicting with dark overrides */
 
 /* ── Line status indicators ─────────────────────────────────────────────── */
 

@@ -120,7 +120,7 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
 
     if (isError) {
         return (
-            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: '#fca5a5' }}>
+            <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--error-text)' }}>
                 <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>
                     {isTC ? '無法載入小巴路線資料' : 'Failed to load Green Minibus catalog'}
                 </div>
@@ -273,7 +273,7 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                             </button>
 
                             {isExpanded && (
-                                <div className="accordion-content" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                                <div className="accordion-content" style={{ borderTop: '1px solid var(--border-color)' }}>
                                     {isLoadingVar && (
                                         <div style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                                             <Loader2 size={16} className="spin" />
@@ -281,7 +281,7 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                         </div>
                                     )}
                                     {err && (
-                                        <div style={{ padding: '0.85rem 1rem', color: '#fca5a5', fontSize: '0.82rem' }}>{err}</div>
+                                        <div style={{ padding: '0.85rem 1rem', color: 'var(--error-text)', fontSize: '0.82rem' }}>{err}</div>
                                     )}
                                     {variants && variants.map((variant) => (
                                         <div key={variant.routeId}>
@@ -314,10 +314,10 @@ export default function GmbBrowser({ searchQuery, onClearSearch, compactLimit }:
                                                             display: 'flex',
                                                             alignItems: 'center',
                                                             justifyContent: 'space-between',
-                                                            background: 'rgba(0,0,0,0.12)',
-                                                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                                                            background: 'var(--drawer-bg)',
+                                                            borderBottom: '1px solid var(--border-subtle)',
                                                             textAlign: 'left',
-                                                            color: 'white',
+                                                            color: 'var(--text-color)',
                                                             gap: '0.5rem',
                                                         }}
                                                     >

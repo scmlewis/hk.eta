@@ -11,6 +11,8 @@ import { fetchGmbEta } from '../services/gmbApi';
 import { fetchNlbEta } from '../services/nlbApi';
 import { formatEnglishTransitName } from '../utils/text';
 import { formatEtaText, getEtaUrgency } from '../utils/etaFormat';
+import { getLineColor } from '../constants/mtrData';
+import { LrtRouteBadge, MtrLineBadge, TransitModeIcon } from './icons/TransitIcons';
 import type { ETA, Station } from '../types/eta';
 
 interface FavoriteEtaCardProps {
@@ -124,14 +126,18 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                 }}
             >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
-                    {station.line ? (
+                    {station.mode === 'MTR' && station.line ? (
+                        <MtrLineBadge lineCode={station.line} color={getLineColor(station.line)} size="sm" />
+                    ) : station.mode === 'LRT' && station.line ? (
+                        <LrtRouteBadge routeNo={station.line} color={getLineColor(station.line)} size="sm" />
+                    ) : station.line ? (
                         <span
                             style={{
                                 minWidth: '44px',
-                                padding: '0.16rem 0.35rem',
+                                padding: '0.16rem 0.38rem',
                                 borderRadius: '6px',
-                                background: 'var(--surface-card)',
-                                border: `1px solid ${modeColor}`,
+                                background: 'var(--drawer-bg)',
+                                border: `1.5px solid ${modeColor}`,
                                 fontSize: '0.76rem',
                                 fontWeight: 800,
                                 textAlign: 'center',
@@ -142,7 +148,7 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                             {station.line}
                         </span>
                     ) : (
-                        <div className="line-indicator" style={{ width: '7px', height: '7px', borderRadius: '50%', border: `2px solid ${modeColor}`, flexShrink: 0 }} />
+                        <TransitModeIcon mode={station.mode} size={16} color={modeColor} />
                     )}
                     <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: '0.94rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -174,10 +180,10 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
                                         padding: i === 0 ? '0.18rem 0.46rem' : '0.16rem 0.36rem',
                                         borderRadius: '6px',
                                         background: i === 0
-                                            ? (isArriving ? 'rgba(16,185,129,0.18)' : isSoon ? 'rgba(245,158,11,0.16)' : 'rgba(59,130,246,0.14)')
+                                            ? (isArriving ? 'var(--arriving-bg)' : isSoon ? 'var(--warning-bg)' : 'rgba(59,130,246,0.14)')
                                             : 'var(--drawer-bg)',
                                         color: i === 0
-                                            ? (isArriving ? '#10b981' : isSoon ? 'var(--badge-ctb-text)' : 'var(--text-color)')
+                                            ? (isArriving ? 'var(--arriving-text)' : isSoon ? 'var(--warning-text)' : 'var(--text-color)')
                                             : 'var(--text-muted)',
                                         whiteSpace: 'nowrap',
                                     }}

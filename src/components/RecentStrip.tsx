@@ -1,6 +1,7 @@
 import { Clock, X } from 'lucide-react';
 import { useAppStore, type RecentItem } from '../store/useAppStore';
 import { formatEnglishTransitName } from '../utils/text';
+import { TransitModeIcon } from './icons/TransitIcons';
 
 const MODE_ACCENT: Record<string, string> = {
     MTR: 'var(--mtr-color)',
@@ -95,15 +96,7 @@ export default function RecentStrip() {
                                 maxWidth: '185px',
                             }}
                         >
-                            <span
-                                style={{
-                                    width: '7px',
-                                    height: '7px',
-                                    borderRadius: '50%',
-                                    background: accent,
-                                    flexShrink: 0,
-                                }}
-                            />
+                            <TransitModeIcon mode={item.mode} size={13} color={accent} />
                             <span
                                 style={{
                                     fontWeight: 700,

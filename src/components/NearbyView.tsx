@@ -5,6 +5,7 @@ import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
 import { findNearbyBusRoutes, type NearbyBusRouteItem } from '../services/nearbyBusRoutes';
 import NearbyStations from './NearbyStations';
 import NearbyBusRoutes from './NearbyBusRoutes';
+import { TransitModeIcon } from './icons/TransitIcons';
 
 export default function NearbyView() {
     const {
@@ -98,7 +99,8 @@ export default function NearbyView() {
                             className={`filter-pill ${modeFilter === pill.id ? 'active' : ''}`}
                             onClick={() => setModeFilter(pill.id)}
                         >
-                            {isTC ? pill.tc : pill.en}
+                            <TransitModeIcon mode={pill.id === 'BUS' ? 'BUS_ALL' : pill.id} size={15} />
+                            <span>{isTC ? pill.tc : pill.en}</span>
                         </button>
                     ))}
                 </div>
@@ -154,8 +156,8 @@ export default function NearbyView() {
                     style={{
                         padding: '1rem',
                         borderColor: 'rgba(239,68,68,0.3)',
-                        background: 'rgba(239,68,68,0.1)',
-                        color: '#fca5a5',
+                        background: 'var(--error-bg)',
+                        color: 'var(--error-text)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.65rem',

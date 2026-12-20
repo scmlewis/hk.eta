@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { ChevronDown, ChevronUp, RotateCw, Search, Star } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Pin, RotateCw, Search, Star } from 'lucide-react';
 import { MTR_LINE_GROUPS, LRT_GROUPS, BUS_GROUPS } from '../constants/transportData';
+import { getLineColor } from '../constants/mtrData';
 import { BUS_STOP_NAMES } from '../constants/busStopNames';
 import type { StationOption, TransportGroup } from '../constants/transportData';
 import { useAppStore, getStationFavoriteKey, type FavGroup } from '../store/useAppStore';
@@ -14,12 +15,16 @@ import GmbBrowser from './GmbBrowser';
 import NlbBrowser from './NlbBrowser';
 import SEO from './SEO';
 import RecentStrip from './RecentStrip';
+import { LrtRouteBadge, MtrLineBadge, TransitModeIcon } from './icons/TransitIcons';
 import { fetchRouteStops, getStopName, collapseConsecutiveSameName, isCircularRoute } from '../services/busStops';
 import { scrollToElement, scrollToTop, setHeaderHeightVar } from '../utils/scroll';
 import { findInterchangeLines } from '../utils/interchange';
 import { getAutoCommuteGroup } from '../utils/etaFormat';
 import { OPERATOR_ORDER, OPERATORS } from '../constants/operators';
 import type { Station, TransportMode } from '../types/eta';
+
+// Official Light Rail stations that interchange directly with MTR Tuen Ma Line
+const LRT_MTR_INTERCHANGE_IDS = new Set(['290', '100', '430', '550']);
 
 type BusDisplayGroup = TransportGroup & {
     routeCode?: string;
@@ -140,7 +145,7 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 }
 
 export default function StationList({ currentTab }: { currentTab: string }) {
-    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, favoriteStations, favoriteGroups, autoCommuteGroup, favGroupFilter: storedFavGroupFilter, setFavGroupFilter, toggleFavorite } = useAppStore();
+    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, favoriteStations, favoriteGroups, autoCommuteGroup, favGroupFilter: storedFavGroupFilter, setFavGroupFilter, toggleFavorite, pinnedStop, setPinnedStop } = useAppStore();
     const favGroupFilter: FavGroup = useMemo(() => {
         if (storedFavGroupFilter) return storedFavGroupFilter;
         if (!autoCommuteGroup) return 'ALL';
@@ -650,22 +655,80 @@ export default function StationList({ currentTab }: { currentTab: string }) {
         const stationDesc = language === 'TC'
             ? `實時查看${stationName}${modeLabelTc}到站時間。`
             : `Live ${modeLabel} arrival times for ${stationName}.`;
+        const stationKey = getStationFavoriteKey(station);
+        const isPinned = pinnedStop ? getStationFavoriteKey(pinnedStop) === stationKey : false;
+        const stationAccent = station.mode === 'MTR' && station.line
+            ? getLineColor(station.line)
+            : station.mode === 'LRT' && station.line
+                ? getLineColor(station.line)
+                : (opMeta?.color ?? 'var(--primary-color)');
         return (
             <div className="spring-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <SEO title={stationTitle} description={stationDesc} />
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', margin: '0.4rem 0' }}>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0 }}>{resolveStationName(station)}</h2>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span className="live-dot" aria-label={language === 'TC' ? '即時數據' : 'Live data'} title={language === 'TC' ? '即時數據' : 'Live data'} />
-                        {stationLastUpdated && <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 600 }}>{(language === 'TC' ? '更新: ' : 'Last Updated: ')}{stationLastUpdated}</span>}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.55rem', margin: '0.35rem 0 0.25rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0, flex: 1 }}>
+                        {station.mode === 'MTR' && station.line ? (
+                            <MtrLineBadge lineCode={station.line} color={stationAccent} />
+                        ) : station.mode === 'LRT' && station.line ? (
+                            <LrtRouteBadge routeNo={station.line} color={stationAccent} />
+                        ) : (
+                            <span
+                                style={{
+                                    width: '34px',
+                                    height: '34px',
+                                    borderRadius: '10px',
+                                    background: 'var(--drawer-bg)',
+                                    border: `1.5px solid ${stationAccent}`,
+                                    color: stationAccent,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <TransitModeIcon mode={station.mode} size={18} color={stationAccent} />
+                            </span>
+                        )}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                            <h2 style={{ fontSize: '1.28rem', fontWeight: 800, margin: 0, color: 'var(--text-color)', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{resolveStationName(station)}</h2>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.12rem' }}>
+                                <span className="live-dot" aria-label={language === 'TC' ? '即時數據' : 'Live data'} title={language === 'TC' ? '即時數據' : 'Live data'} />
+                                <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                                    {stationLastUpdated
+                                        ? `${language === 'TC' ? '更新於 ' : 'Updated '}${stationLastUpdated}`
+                                        : (language === 'TC' ? '即時到站' : 'Live arrivals')}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
+                        {setPinnedStop && (
+                            <button
+                                type="button"
+                                aria-label={isPinned ? (language === 'TC' ? '取消置頂' : 'Unpin live ETA') : (language === 'TC' ? '置頂實時班次' : 'Pin live ETA')}
+                                onClick={() => setPinnedStop(isPinned ? null : station)}
+                                className="refresh-btn"
+                                style={{
+                                    width: '34px',
+                                    height: '34px',
+                                    borderRadius: '10px',
+                                    color: isPinned ? 'var(--primary-color)' : 'var(--text-muted)',
+                                    borderColor: isPinned ? 'var(--primary-color)' : undefined,
+                                    background: isPinned ? 'rgba(59,130,246,0.14)' : undefined,
+                                }}
+                            >
+                                <Pin size={15} />
+                            </button>
+                        )}
+                        <StarToggle station={station} />
                         <button
                             type="button"
                             aria-label={language === 'TC' ? '重新整理到站時間' : 'Refresh arrival times'}
                             className="refresh-btn"
                             onClick={() => { refetchersRef.current.forEach(fn => { try { fn(); } catch (err) { console.error('Refetch failed:', err); } }); }}
-                            style={{ width: '38px', height: '38px', borderRadius: '12px' }}
+                            style={{ width: '34px', height: '34px', borderRadius: '10px' }}
                         >
-                            <RotateCw size={18} />
+                            <RotateCw size={16} />
                         </button>
                     </div>
                 </div>
@@ -761,12 +824,12 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                             <div key={mode} className="glass-card" style={{ padding: 0, overflow: 'hidden', marginBottom: '0.4rem' }}>
                                 <div style={{
                                     display: 'flex', alignItems: 'center', gap: '0.5rem',
-                                    padding: '0.6rem 1.15rem', borderBottom: '1px solid rgba(255,255,255,0.05)',
-                                    background: 'rgba(255,255,255,0.02)',
+                                    padding: '0.6rem 1rem', borderBottom: '1px solid var(--border-subtle)',
+                                    background: 'var(--drawer-bg)',
                                 }}>
-                                    <div className="line-indicator" style={{ width: '4px', height: '16px', borderRadius: '4px', background: modeColor }}></div>
-                                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-muted)' }}>{modeLabel}</span>
-                                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', opacity: 0.6 }}>({grouped[mode].length})</span>
+                                    <TransitModeIcon mode={mode} size={15} color={modeColor} />
+                                    <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-color)' }}>{modeLabel}</span>
+                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>({grouped[mode].length})</span>
                                 </div>
                                 <div>
                                     {grouped[mode].map(station => (
@@ -826,10 +889,11 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                         role="tab"
                         aria-selected={pill.active}
                         className={`filter-pill ${pill.active ? 'active' : ''}`}
-                        style={{ padding: '0.48rem 0.82rem', fontSize: '0.82rem' }}
+                        style={{ padding: '0.46rem 0.8rem', fontSize: '0.82rem' }}
                         onClick={() => setModeFilter(pill.id)}
                     >
-                        {language === 'TC' ? pill.tc : pill.en}
+                        <TransitModeIcon mode={pill.id} size={15} />
+                        <span>{language === 'TC' ? pill.tc : pill.en}</span>
                     </button>
                 ))}
             </div>
@@ -888,12 +952,48 @@ export default function StationList({ currentTab }: { currentTab: string }) {
             <div key="ALL" className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 {modeFilterBar}
                 {!hasQuery ? (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                         {([
-                            { id: 'MTR', labelEn: 'MTR', labelTc: '港鐵', subEn: 'Heavy Rail & Status', subTc: '重鐵路線及狀態', color: 'var(--mtr-color)' },
-                            { id: 'LRT', labelEn: 'Light Rail', labelTc: '輕鐵', subEn: 'Northwest NT', subTc: '新界西北輕鐵', color: 'var(--lrt-color)' },
-                            { id: 'BUS_ALL', labelEn: 'Bus', labelTc: '巴士', subEn: 'KMB · Citybus · NLB · MTR', subTc: '九巴 · 城巴 · 嶼巴 · 港鐵', color: 'var(--kmb-color)' },
-                            { id: 'GMB', labelEn: 'Minibus', labelTc: '專線小巴', subEn: 'HKI · Kowloon · NT', subTc: '港島 · 九龍 · 新界', color: 'var(--gmb-color)' },
+                            {
+                                id: 'MTR',
+                                labelEn: 'MTR',
+                                labelTc: '港鐵',
+                                subEn: '10 Heavy Rail Lines',
+                                subTc: '10 條重鐵路線及狀態',
+                                color: 'var(--mtr-color)',
+                                tintBg: 'rgba(225, 29, 72, 0.12)',
+                                swatches: ['#ef4444', '#3b82f6', '#10b981', '#0ea5e9', '#92400e', '#a855f7'],
+                            },
+                            {
+                                id: 'LRT',
+                                labelEn: 'Light Rail',
+                                labelTc: '輕鐵',
+                                subEn: 'Tuen Mun · Yuen Long',
+                                subTc: '屯門 · 元朗 · 天水圍',
+                                color: 'var(--lrt-color)',
+                                tintBg: 'rgba(217, 119, 6, 0.13)',
+                                swatches: ['#ee1d23', '#00a651', '#ffd400', '#006eb7', '#f38f18', '#6b3e91'],
+                            },
+                            {
+                                id: 'BUS_ALL',
+                                labelEn: 'Bus',
+                                labelTc: '巴士',
+                                subEn: 'KMB · CTB · NLB · MTR',
+                                subTc: '九巴 · 城巴 · 嶼巴 · 港鐵',
+                                color: 'var(--kmb-color)',
+                                tintBg: 'rgba(239, 68, 68, 0.11)',
+                                swatches: ['#ef4444', '#eab308', '#06b6d4', '#10b981'],
+                            },
+                            {
+                                id: 'GMB',
+                                labelEn: 'Minibus',
+                                labelTc: '專線小巴',
+                                subEn: 'HKI · Kowloon · NT',
+                                subTc: '港島 · 九龍 · 新界',
+                                color: 'var(--gmb-color)',
+                                tintBg: 'rgba(22, 163, 74, 0.12)',
+                                swatches: ['#16a34a', '#22c55e', '#10b981'],
+                            },
                         ] as const).map((card) => (
                             <button
                                 key={card.id}
@@ -901,20 +1001,53 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                 className="glass-card station-row"
                                 onClick={() => setModeFilter(card.id)}
                                 style={{
-                                    padding: '1rem',
+                                    padding: '0.95rem 0.9rem',
                                     textAlign: 'left',
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    gap: '0.35rem',
-                                    borderLeft: `3px solid ${card.color}`,
+                                    gap: '0.55rem',
+                                    borderTop: `3px solid ${card.color}`,
+                                    position: 'relative',
                                 }}
                             >
-                                <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-color)' }}>
-                                    {language === 'TC' ? card.labelTc : card.labelEn}
-                                </span>
-                                <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                                    {language === 'TC' ? card.subTc : card.subEn}
-                                </span>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                                    <span
+                                        style={{
+                                            width: '38px',
+                                            height: '38px',
+                                            borderRadius: '11px',
+                                            background: card.tintBg,
+                                            color: card.color,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                        }}
+                                    >
+                                        <TransitModeIcon mode={card.id} size={22} color={card.color} />
+                                    </span>
+                                    <ChevronRight size={16} color="var(--text-muted)" style={{ opacity: 0.7 }} />
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem' }}>
+                                    <span style={{ fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-color)', lineHeight: 1.2 }}>
+                                        {language === 'TC' ? card.labelTc : card.labelEn}
+                                    </span>
+                                    <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                                        {language === 'TC' ? card.subTc : card.subEn}
+                                    </span>
+                                </div>
+                                <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '0.1rem' }}>
+                                    {card.swatches.map((hex, idx) => (
+                                        <span
+                                            key={idx}
+                                            style={{
+                                                width: card.swatches.length <= 4 ? '14px' : '10px',
+                                                height: '4px',
+                                                borderRadius: '999px',
+                                                background: hex,
+                                            }}
+                                        />
+                                    ))}
+                                </div>
                             </button>
                         ))}
                     </div>
@@ -922,21 +1055,28 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                     <>
                         {unifiedRailResults.length > 0 && (
                             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
-                                <div style={{ padding: '0.55rem 1rem', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                                    {language === 'TC' ? '港鐵 / 輕鐵 / 港鐵巴士' : 'MTR / Light Rail / MTR Bus'}
+                                <div style={{ padding: '0.55rem 1rem', borderBottom: '1px solid var(--border-subtle)', background: 'var(--drawer-bg)', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                    <TransitModeIcon mode="MTR" size={14} color="var(--mtr-color)" />
+                                    <span>{language === 'TC' ? '港鐵 / 輕鐵 / 港鐵巴士' : 'MTR / Light Rail / MTR Bus'}</span>
                                 </div>
                                 {unifiedRailResults.map(({ station, sublabel, color }) => {
                                     const label = resolveStationName(station);
                                     return (
-                                        <div key={`${station.mode}:${station.id}`} className="station-row" style={{ display: 'flex', alignItems: 'center', paddingRight: '0.75rem', borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+                                        <div key={`${station.mode}:${station.id}`} className="station-row" style={{ display: 'flex', alignItems: 'center', paddingRight: '0.75rem', borderBottom: '1px solid var(--border-subtle)' }}>
                                             <button
                                                 type="button"
                                                 onClick={() => setSelectedStation(station)}
-                                                style={{ flex: 1, padding: '0.7rem 0.5rem 0.7rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left', color: 'white' }}
+                                                style={{ flex: 1, padding: '0.7rem 0.5rem 0.7rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left', color: 'var(--text-color)' }}
                                             >
-                                                <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${color}`, flexShrink: 0 }} />
+                                                {station.mode === 'MTR' && station.line ? (
+                                                    <MtrLineBadge lineCode={station.line} color={color} size="sm" />
+                                                ) : station.mode === 'LRT' && station.line ? (
+                                                    <LrtRouteBadge routeNo={station.line} color={color} size="sm" />
+                                                ) : (
+                                                    <TransitModeIcon mode={station.mode} size={16} color={color} />
+                                                )}
                                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                                    <div style={{ fontSize: '0.94rem', fontWeight: 600 }}>{label}</div>
+                                                    <div style={{ fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-color)' }}>{label}</div>
                                                     <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{sublabel}</div>
                                                 </div>
                                             </button>
@@ -1040,53 +1180,92 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                 </div>
             )}
 
-            {filteredGroups.map((group, groupIndex) => (
-                <div key={getGroupKey(group.groupName)} className="glass-card stagger-item" ref={el => { if (el) cardRefs.current[getGroupKey(group.groupName)] = el; }} style={{ padding: 0, overflow: 'hidden', marginBottom: '0.4rem', border: expandedGroup === getGroupKey(group.groupName) ? '1px solid rgba(167, 139, 250, 0.2)' : '1px solid transparent', animationDelay: `${Math.min(groupIndex * 24, 300)}ms` }}>
+            {filteredGroups.map((group, groupIndex) => {
+                const groupKey = getGroupKey(group.groupName);
+                const isExpanded = searchQuery.trim() ? true : expandedGroup === groupKey;
+                const mtrLineCode = effectiveMode === 'MTR' ? getLineCode(group) : null;
+                const firstStationName = group.stations.length > 0 ? resolveName(group.stations[0].name) : '';
+                const lastStationName = group.stations.length > 1 ? resolveName(group.stations[group.stations.length - 1].name) : '';
+                const mtrTerminusSummary = effectiveMode === 'MTR' && firstStationName && lastStationName
+                    ? `${firstStationName} ↔ ${lastStationName}`
+                    : '';
+                const groupTitle = resolveName(group.groupName);
+                return (
+                <div key={groupKey} className="glass-card stagger-item" ref={el => { if (el) cardRefs.current[groupKey] = el; }} style={{ padding: 0, overflow: 'hidden', marginBottom: '0.45rem', border: isExpanded ? `1px solid ${group.color}66` : '1px solid var(--border-color)', animationDelay: `${Math.min(groupIndex * 24, 300)}ms` }}>
                     <button
                         className="accordion-header"
-                        ref={el => { if (el) groupHeaderRefs.current[getGroupKey(group.groupName)] = el; }}
+                        ref={el => { if (el) groupHeaderRefs.current[groupKey] = el; }}
                         onClick={() => {
-                            const groupKey = getGroupKey(group.groupName);
                             setExpandedGroup(expandedGroup === groupKey ? null : groupKey);
                             // allow DOM updates and accordion animation then scroll the header into view
                             setTimeout(() => {
                                 // blur any focused element to avoid browser scrolling it into view later
                                 if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-                                const cardEl = cardRefs.current[getGroupKey(group.groupName)];
+                                const cardEl = cardRefs.current[groupKey];
                                 scrollToElement(cardEl, { behavior: 'smooth' });
                             }, 350);
                         }}
-                        aria-expanded={searchQuery.trim() ? true : expandedGroup === getGroupKey(group.groupName)}
-                        aria-controls={`group-${getGroupKey(group.groupName)}`}
-                        style={{ width: '100%', padding: '0.85rem 1.15rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: expandedGroup === getGroupKey(group.groupName) ? 'rgba(255,255,255,0.04)' : 'transparent', border: 'none', color: 'white', cursor: 'pointer', transition: 'background 0.2s ease' }}
+                        aria-expanded={isExpanded}
+                        aria-controls={`group-${groupKey}`}
+                        style={{ width: '100%', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', background: isExpanded ? 'var(--surface-elevated)' : 'transparent', border: 'none', color: 'var(--text-color)', cursor: 'pointer', transition: 'background 0.2s ease' }}
                     >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div className="line-indicator" style={{ width: '4px', height: '24px', borderRadius: '4px', background: group.color }}></div>
-                            <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    <span style={{ fontSize: '1.05rem', fontWeight: 700 }}>{resolveName(group.groupName)}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                            {effectiveMode === 'MTR' && mtrLineCode ? (
+                                <MtrLineBadge lineCode={mtrLineCode} color={group.color} />
+                            ) : effectiveMode === 'LRT' ? (
+                                <LrtRouteBadge routeNo={groupTitle} color={group.color} />
+                            ) : (
+                                <div className="line-indicator" style={{ width: '5px', height: '26px', borderRadius: '4px', background: group.color, flexShrink: 0 }}></div>
+                            )}
+                            <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', minWidth: 0, flex: 1, gap: '0.12rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                    {effectiveMode === 'LRT' ? (
+                                        <span style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-color)', lineHeight: 1.25 }}>
+                                            {group.desc ? resolveName(group.desc) : groupTitle}
+                                        </span>
+                                    ) : (
+                                        <span style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-color)', lineHeight: 1.25 }}>{groupTitle}</span>
+                                    )}
                                     {effectiveMode === 'MTR' && (() => {
-                                        const lineCode = getLineCode(group);
-                                        if (!lineCode) return null;
-                                        const entry = mtrLineStatus.get(lineCode);
+                                        if (!mtrLineCode) return null;
+                                        const entry = mtrLineStatus.get(mtrLineCode);
                                         const st = entry?.status ?? 'unknown';
                                         if (st === 'normal' || st === 'unknown') return null;
                                         const label = STATUS_LABELS[st];
                                         return (
-                                            <span className="line-status-badge" style={{ background: `${STATUS_COLORS[st]}22`, color: STATUS_COLORS[st], border: `1px solid ${STATUS_COLORS[st]}44`, fontSize: '0.65rem', fontWeight: 700, padding: '0.1rem 0.45rem', borderRadius: '6px', lineHeight: '1.4', whiteSpace: 'nowrap' }}>
+                                            <span className="line-status-badge" style={{ background: st === 'delayed' ? 'var(--warning-bg)' : 'var(--error-bg)', color: st === 'delayed' ? 'var(--warning-text)' : 'var(--error-text)', border: `1px solid ${STATUS_COLORS[st]}44`, fontSize: '0.66rem', fontWeight: 700, padding: '0.1rem 0.45rem', borderRadius: '6px', lineHeight: '1.4', whiteSpace: 'nowrap' }}>
                                                 {language === 'TC' ? label.tc : label.en}
                                             </span>
                                         );
                                     })()}
                                 </div>
-                                {group.desc && effectiveMode !== 'BUS' && <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{resolveName(group.desc)}</span>}
+                                {effectiveMode === 'MTR' && mtrTerminusSummary && (
+                                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        {mtrTerminusSummary}
+                                    </span>
+                                )}
+                                {effectiveMode === 'LRT' && (
+                                    <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                                        {language === 'TC' ? `輕鐵路線 · ${group.stations.length} 個車站` : `Light Rail · ${group.stations.length} stops`}
+                                    </span>
+                                )}
+                                {group.desc && effectiveMode !== 'BUS' && effectiveMode !== 'LRT' && (
+                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{resolveName(group.desc)}</span>
+                                )}
                             </div>
                         </div>
-                        {expandedGroup === getGroupKey(group.groupName) ? <ChevronUp size={18} color="var(--text-muted)" /> : <ChevronDown size={18} color="var(--text-muted)" />}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                            {effectiveMode === 'MTR' && (
+                                <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', background: 'var(--drawer-bg)', border: '1px solid var(--border-color)', borderRadius: '999px', padding: '0.12rem 0.45rem' }}>
+                                    {group.stations.length}
+                                </span>
+                            )}
+                            {isExpanded ? <ChevronUp size={18} color="var(--text-muted)" /> : <ChevronDown size={18} color="var(--text-muted)" />}
+                        </div>
                     </button>
                     {/* FEATURE 2: Collapse animation with slideDown */}
-                    {(searchQuery.trim() || expandedGroup === getGroupKey(group.groupName)) && (
-                        <div id={`group-${getGroupKey(group.groupName)}`} className="accordion-content" style={{ padding: '0.2rem 0', borderTop: '1px solid rgba(255,255,255,0.05)', background: 'rgba(0,0,0,0.1)', animation: 'slideDown 0.3s ease-out' }}>
+                    {isExpanded && (
+                        <div id={`group-${groupKey}`} className="accordion-content" style={{ padding: '0.25rem 0', borderTop: '1px solid var(--border-color)', background: 'var(--drawer-bg)', animation: 'slideDown 0.3s ease-out' }}>
                             {(() => {
                                 const key = typeof group.groupName === 'string' ? group.groupName : (group.groupName.en || group.groupName.tc || resolveName(group.groupName));
                                 const busGroup = 'routeCode' in group ? group as BusDisplayGroup : undefined;
@@ -1100,7 +1279,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                     // instead of blocking on `expandedGroup`-gated live fetches.
                                     if (searchQuery.trim()) {
                                         return (
-                                            <div style={{ background: 'rgba(0,0,0,0.2)', padding: '0.2rem 0' }}>
+                                            <div style={{ background: 'var(--drawer-bg)', padding: '0.2rem 0' }}>
                                                 {group.stations.map((station, idx) => {
                                                     const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
                                                     const stationObj = toStation(station, 'BUS');
@@ -1116,13 +1295,13 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                                 aria-selected={false}
                                                                 aria-label={nameStr}
                                                                 onClick={() => {
-                                                                    setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                                    setReturnAnchorGroupKey(groupKey);
                                                                     setSelectedStation(stationObj);
                                                                 }}
-                                                                style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                                style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'var(--text-color)', cursor: 'pointer' }}
                                                             >
-                                                                <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                                <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                                <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `2px solid ${group.color}`, background: 'var(--surface-card)', flexShrink: 0 }}></div>
+                                                                <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1, color: 'var(--text-color)' }}>{nameStr}</span>
                                                             </button>
                                                             <StarToggle station={stationObj} />
                                                         </div>
@@ -1143,7 +1322,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                     // For circular routes with merged flat list, render directly
                                     if (dyn.stations && dyn.stations.length > 0) {
                                         return (
-                                            <div style={{ background: 'rgba(0,0,0,0.2)', padding: '0.2rem 0' }}>
+                                            <div style={{ background: 'var(--drawer-bg)', padding: '0.2rem 0' }}>
                                                 {dyn.stations.map((station, idx) => {
                                                     const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
                                                     const stationObj = toStation(station, 'BUS');
@@ -1159,13 +1338,13 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                                 aria-selected={false}
                                                                 aria-label={nameStr}
                                                                 onClick={() => {
-                                                                    setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                                    setReturnAnchorGroupKey(groupKey);
                                                                     setSelectedStation(stationObj);
                                                                 }}
-                                                                style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                                style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'var(--text-color)', cursor: 'pointer' }}
                                                             >
-                                                                <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                                <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                                <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `2px solid ${group.color}`, background: 'var(--surface-card)', flexShrink: 0 }}></div>
+                                                                <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1, color: 'var(--text-color)' }}>{nameStr}</span>
                                                             </button>
                                                             <StarToggle station={stationObj} />
                                                         </div>
@@ -1183,14 +1362,28 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                         );
                                     }
                                 } else {
-                                    if (!dyn) return group.stations.map((station) => {
+                                    if (!dyn) return group.stations.map((station, idx) => {
                                         const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
                                         const stationObj = toStation(station, effectiveMode as Station['mode']);
+                                        const isFirst = idx === 0;
+                                        const isLast = idx === group.stations.length - 1;
+                                        const isTerminus = isFirst || isLast;
+                                        const otherLines = effectiveMode === 'MTR'
+                                            ? findInterchangeLines(station.id).filter((il) => il.lineCode !== station.line)
+                                            : [];
+                                        const isLrtMtrTransfer = effectiveMode === 'LRT' && LRT_MTR_INTERCHANGE_IDS.has(station.id);
                                         return (
                                             <div
-                                                key={station.id}
+                                                key={`${station.id}-${idx}`}
                                                 className="station-row"
-                                                style={{ width: '100%', padding: '0 0.75rem 0 0', minHeight: '44px', display: 'flex', alignItems: 'center' }}
+                                                style={{
+                                                    width: '100%',
+                                                    padding: '0 0.75rem 0 0',
+                                                    minHeight: '44px',
+                                                    display: 'flex',
+                                                    alignItems: 'stretch',
+                                                    borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)',
+                                                }}
                                             >
                                                 <button
                                                     type="button"
@@ -1198,15 +1391,125 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                     aria-selected={false}
                                                     aria-label={nameStr}
                                                     onClick={() => {
-                                                        setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                        setReturnAnchorGroupKey(groupKey);
                                                         setSelectedStation(stationObj);
                                                     }}
-                                                    style={{ flex: 1, padding: '0.75rem 0.5rem 0.75rem 2.45rem', minHeight: '44px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                    style={{
+                                                        flex: 1,
+                                                        padding: '0.62rem 0.5rem 0.62rem 1.25rem',
+                                                        minHeight: '44px',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '0.75rem',
+                                                        textAlign: 'left',
+                                                        transition: 'background 0.2s',
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        color: 'var(--text-color)',
+                                                        cursor: 'pointer',
+                                                        position: 'relative',
+                                                    }}
                                                 >
-                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                    <span style={{ fontSize: '0.95rem', fontWeight: 600, flex: 1 }}>{nameStr}</span>
+                                                    {/* Connected schematic vertical rail track */}
+                                                    <span
+                                                        aria-hidden="true"
+                                                        style={{
+                                                            position: 'relative',
+                                                            width: '18px',
+                                                            alignSelf: 'stretch',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'center',
+                                                            flexShrink: 0,
+                                                            margin: '-0.62rem 0',
+                                                        }}
+                                                    >
+                                                        {!isFirst && (
+                                                            <span
+                                                                style={{
+                                                                    position: 'absolute',
+                                                                    top: 0,
+                                                                    bottom: '50%',
+                                                                    width: '3px',
+                                                                    background: group.color,
+                                                                    opacity: 0.75,
+                                                                }}
+                                                            />
+                                                        )}
+                                                        {!isLast && (
+                                                            <span
+                                                                style={{
+                                                                    position: 'absolute',
+                                                                    top: '50%',
+                                                                    bottom: 0,
+                                                                    width: '3px',
+                                                                    background: group.color,
+                                                                    opacity: 0.75,
+                                                                }}
+                                                            />
+                                                        )}
+                                                        <span
+                                                            className="line-indicator"
+                                                            style={{
+                                                                position: 'relative',
+                                                                zIndex: 1,
+                                                                width: isTerminus || otherLines.length > 0 ? '11px' : '9px',
+                                                                height: isTerminus || otherLines.length > 0 ? '11px' : '9px',
+                                                                borderRadius: '50%',
+                                                                background: isTerminus ? group.color : 'var(--surface-card)',
+                                                                border: `2.5px solid ${group.color}`,
+                                                                boxShadow: isTerminus ? `0 0 0 2px var(--drawer-bg)` : 'none',
+                                                            }}
+                                                        />
+                                                    </span>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
+                                                        <span style={{ fontSize: '0.94rem', fontWeight: isTerminus ? 700 : 600, color: 'var(--text-color)' }}>
+                                                            {nameStr}
+                                                        </span>
+                                                        {otherLines.length > 0 && (
+                                                            <span
+                                                                title={otherLines.map((l) => language === 'TC' ? l.lineNameTc : l.lineNameEn).join(' · ')}
+                                                                style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                                                            >
+                                                                {otherLines.map((il) => (
+                                                                    <span
+                                                                        key={il.lineCode}
+                                                                        style={{
+                                                                            width: '8px',
+                                                                            height: '8px',
+                                                                            borderRadius: '50%',
+                                                                            background: il.lineColor,
+                                                                            border: '1px solid var(--surface-card)',
+                                                                            display: 'inline-block',
+                                                                        }}
+                                                                    />
+                                                                ))}
+                                                            </span>
+                                                        )}
+                                                        {isLrtMtrTransfer && (
+                                                            <span
+                                                                style={{
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center',
+                                                                    gap: '3px',
+                                                                    fontSize: '0.64rem',
+                                                                    fontWeight: 700,
+                                                                    padding: '1px 5px',
+                                                                    borderRadius: '4px',
+                                                                    background: 'rgba(146, 64, 14, 0.14)',
+                                                                    color: 'var(--text-muted)',
+                                                                    border: '1px solid rgba(146, 64, 14, 0.3)',
+                                                                }}
+                                                            >
+                                                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#92400e' }} />
+                                                                {language === 'TC' ? '屯馬綫' : 'MTR'}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </button>
-                                                <StarToggle station={stationObj} />
+                                                <div style={{ display: 'flex', alignItems: 'center' }}>
+                                                    <StarToggle station={stationObj} />
+                                                </div>
                                             </div>
                                         );
                                     });
@@ -1224,7 +1527,7 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                     const terminalStopId = (isCircular || isCircularDir) ? null : dirStops[dirStops.length - 1]?.id;
 
                                     return (
-                                        <div key={`${getGroupKey(group.groupName)}-dir-${d}`} style={{ background: 'rgba(0,0,0,0.2)', padding: '0.2rem 0' }}>
+                                        <div key={`${groupKey}-dir-${d}`} style={{ background: 'var(--drawer-bg)', padding: '0.2rem 0' }}>
                                             {dirStops?.map((station) => {
                                                 const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
                                                 const isTerminal = terminalStopId !== null && station.id === terminalStopId;
@@ -1232,9 +1535,9 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                     return (
                                                         <div
                                                             key={station.id}
-                                                            style={{ width: '100%', padding: '0.6rem 1.15rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', opacity: 0.45, cursor: 'default' }}
+                                                            style={{ width: '100%', padding: '0.6rem 1.15rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', opacity: 0.55, cursor: 'default', color: 'var(--text-color)' }}
                                                         >
-                                                            <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
+                                                            <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `2px solid ${group.color}` }}></div>
                                                             <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>{nameStr}</span>
                                                             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '0.3rem' }}>
                                                                 {language === 'TC' ? '（終點站）' : '(Last Stop)'}
@@ -1255,13 +1558,13 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                             aria-selected={false}
                                                             aria-label={nameStr}
                                                             onClick={() => {
-                                                                setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                                setReturnAnchorGroupKey(groupKey);
                                                                 setSelectedStation(stationObj);
                                                             }}
-                                                            style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                            style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 2.45rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'var(--text-color)', cursor: 'pointer' }}
                                                         >
-                                                            <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                            <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                            <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `2px solid ${group.color}`, background: 'var(--surface-card)' }}></div>
+                                                            <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1, color: 'var(--text-color)' }}>{nameStr}</span>
                                                         </button>
                                                         <StarToggle station={stationObj} />
                                                     </div>
@@ -1285,24 +1588,24 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                     const terminalStopId = (isCircular || isCircularDir) ? null : dirStops[dirStops.length - 1]?.id;
 
                                     return (
-                                        <div key={`${getGroupKey(group.groupName)}-dir-${d}`} style={{ margin: 0, overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                                        <div key={`${groupKey}-dir-${d}`} style={{ margin: 0, overflow: 'hidden', borderTop: '1px solid var(--border-subtle)' }}>
                                             <button
                                                 type="button"
                                                 className="direction-header"
                                                 ref={el => { if (el) directionHeaderRefs.current[`${key}-${d}`] = el; }}
                                                 onClick={() => toggleDirection(key, d)}
-                                                style={{ width: '100%', padding: '0.65rem 1.15rem 0.65rem 2.45rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: isOpen ? 'rgba(255,255,255,0.02)' : 'transparent', border: 'none', color: 'white', cursor: 'pointer', transition: 'background 0.2s' }}
+                                                style={{ width: '100%', padding: '0.65rem 1.15rem 0.65rem 2.45rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: isOpen ? 'var(--surface-elevated)' : 'transparent', border: 'none', color: 'var(--text-color)', cursor: 'pointer', transition: 'background 0.2s' }}
                                                 aria-expanded={isOpen}
                                                 aria-controls={`stops-${key}-${d}`}
                                             >
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: 1 }}>
                                                     <div className="line-indicator" style={{ width: '4px', height: '18px', borderRadius: '2px', background: group.color, opacity: 0.7 }}></div>
-                                                    <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#f0f0f0' }}>{language === 'TC' ? '往 ' : 'To '}{endpointLabel}</span>
+                                                    <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-color)' }}>{language === 'TC' ? '往 ' : 'To '}{endpointLabel}</span>
                                                 </div>
                                                 {isOpen ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
                                             </button>
                                             {isOpen && (
-                                                <div id={`stops-${key}-${d}`} style={{ background: 'rgba(0,0,0,0.2)', padding: '0.2rem 0' }}>
+                                                <div id={`stops-${key}-${d}`} style={{ background: 'var(--drawer-bg)', padding: '0.2rem 0' }}>
                                                     {dirStops?.map((station) => {
                                                         const nameStr = typeof station.name === 'string' ? station.name : (language === 'TC' ? station.name.tc : station.name.en);
                                                         const isTerminal = terminalStopId !== null && station.id === terminalStopId;
@@ -1310,9 +1613,9 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                             return (
                                                                 <div
                                                                     key={station.id}
-                                                                    style={{ width: '100%', padding: '0.6rem 1.15rem 0.6rem 3.2rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', opacity: 0.45, cursor: 'default' }}
+                                                                    style={{ width: '100%', padding: '0.6rem 1.15rem 0.6rem 3.2rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', opacity: 0.55, cursor: 'default', color: 'var(--text-color)' }}
                                                                 >
-                                                                    <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
+                                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `2px solid ${group.color}` }}></div>
                                                                     <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>{nameStr}</span>
                                                                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '0.3rem' }}>
                                                                         {language === 'TC' ? '（終點站）' : '(Last Stop)'}
@@ -1333,13 +1636,13 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                                                                     aria-selected={false}
                                                                     aria-label={nameStr}
                                                                     onClick={() => {
-                                                                        setReturnAnchorGroupKey(getGroupKey(group.groupName));
+                                                                        setReturnAnchorGroupKey(groupKey);
                                                                         setSelectedStation(stationObj);
                                                                     }}
-                                                                    style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 3.2rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'white', cursor: 'pointer' }}
+                                                                    style={{ flex: 1, padding: '0.6rem 0.5rem 0.6rem 3.2rem', minHeight: '40px', display: 'flex', alignItems: 'center', gap: '0.85rem', textAlign: 'left', transition: 'background 0.2s', border: 'none', background: 'transparent', color: 'var(--text-color)', cursor: 'pointer' }}
                                                                 >
-                                                                    <div className="line-indicator" style={{ width: '5px', height: '5px', borderRadius: '50%', border: `1.5px solid ${group.color}` }}></div>
-                                                                    <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1 }}>{nameStr}</span>
+                                                                    <div className="line-indicator" style={{ width: '6px', height: '6px', borderRadius: '50%', border: `2px solid ${group.color}`, background: 'var(--surface-card)' }}></div>
+                                                                    <span style={{ fontSize: '0.9rem', fontWeight: 500, flex: 1, color: 'var(--text-color)' }}>{nameStr}</span>
                                                                 </button>
                                                                 <StarToggle station={stationObj} />
                                                             </div>
@@ -1354,7 +1657,8 @@ export default function StationList({ currentTab }: { currentTab: string }) {
                         </div>
                     )}
                 </div>
-            ))}
+                );
+            })}
         </div>
     );
 }

@@ -18,6 +18,7 @@ import { getCurrentPosition, haversineDistanceKm } from '../utils/geolocation';
 import { formatEnglishTransitName } from '../utils/text';
 import { formatEtaText, formatUpdatedClock, getEtaUrgency, getHeadwayGapMinutes } from '../utils/etaFormat';
 import StopRoutesModal from './StopRoutesModal';
+import { TransitModeIcon } from './icons/TransitIcons';
 import type { ETA, Station } from '../types/eta';
 
 const RouteMap = lazy(() => import('./RouteMap'));
@@ -877,7 +878,8 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                 {/* Row 2: Operator/Joint badge + compact action toolbar */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: route.isJointKmbCtb ? 'var(--badge-ctb-text)' : op.color }}>
+                        <TransitModeIcon mode={route.mode} size={15} color={op.color} />
+                        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: route.isJointKmbCtb ? 'var(--badge-ctb-text)' : op.color }}>
                             {route.isJointKmbCtb
                                 ? (isTC ? '九巴 · 城巴' : 'KMB · CTB')
                                 : (isTC ? op.labelTc : op.labelEn)}
@@ -948,7 +950,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                 </div>
 
                 {locError && (
-                    <div role="alert" style={{ marginTop: '0.5rem', fontSize: '0.76rem', color: '#fca5a5' }}>
+                    <div role="alert" style={{ marginTop: '0.5rem', fontSize: '0.76rem', color: 'var(--error-text)' }}>
                         {locError}
                     </div>
                 )}
@@ -1016,7 +1018,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
             )}
 
             {isError && (
-                <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: '#fca5a5' }}>
+                <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--error-text)' }}>
                     {error?.message}
                 </div>
             )}
@@ -1038,7 +1040,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                 key={`${stop.id}-${stop.seq}`}
                                 ref={(el) => { stopRefs.current[stop.id] = el; }}
                                 style={{
-                                    borderBottom: isLast ? 'none' : '1px solid rgba(255,255,255,0.04)',
+                                    borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)',
                                     background: isNearest ? 'rgba(56, 189, 248, 0.06)' : 'transparent',
                                 }}
                             >

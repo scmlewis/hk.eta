@@ -1,6 +1,7 @@
 import type { ETA } from '../types/eta';
 import { getLineColor } from '../constants/mtrData';
 import { useAppStore } from '../store/useAppStore';
+import { LrtRouteBadge, PlatformBadge, TrainCarDiagram } from './icons/TransitIcons';
 
 interface EtaTableProps {
     title: string;
@@ -44,14 +45,21 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
         expectedNotice: isTC ? '# 預計到達時間 (基於班次表)' : '# Expected Arrival Time (Based on Schedule)'
     };
 
+    const platformHeaderMatch = title.match(/^(?:Platform|月台)\s+(\S+)$/i);
+    const headerPlatformNo = platformHeaderMatch?.[1];
+
     return (
-        <div className="glass-card" style={{ padding: '0', overflow: 'hidden', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderBottom: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
-                <div style={{ width: '6px', height: '24px', borderRadius: '4px', background: trackColor }}></div>
-                <h3 style={{ fontSize: '1.125rem', fontWeight: 600, margin: 0 }}>{title}</h3>
+        <div className="glass-card" style={{ padding: '0', overflow: 'hidden', marginBottom: '0.9rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.85rem 1rem', borderBottom: '1px solid var(--border-color)', background: 'var(--drawer-bg)' }}>
+                {headerPlatformNo ? (
+                    <PlatformBadge platform={headerPlatformNo} color={trackColor} />
+                ) : (
+                    <div aria-hidden="true" style={{ width: '5px', height: '22px', borderRadius: '4px', background: trackColor, flexShrink: 0 }}></div>
+                )}
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: 'var(--text-color)' }}>{title}</h3>
             </div>
 
-            <div style={{ padding: '0.5rem 1rem' }}>
+            <div style={{ padding: '0.45rem 1rem 0.65rem' }}>
                 {(() => {
                     const firstId = etas[0]?.id ?? '';
                     const isKmbTable = firstId.startsWith('kmb-');
@@ -66,7 +74,7 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                         isGmbTable ||
                         isNlbTable ||
                         (isKmbTable && !isMultiRouteKmb);
-                    const gridLayout = isBusTable ? '1fr 1fr 1fr' : '1.2fr 1.8fr 1fr';
+                    const gridLayout = isBusTable ? '1fr 1fr 1fr' : '1.05fr 1.85fr 1.1fr';
                     const rightColLabel = isGmbTable
                         ? t.nextMinibus
                         : (isBusTable || isKmbTable)
@@ -75,10 +83,10 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
 
                     return (
                         <>
-                            <div style={{ display: 'grid', gridTemplateColumns: gridLayout, gap: '1rem', padding: '0.5rem 0', color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: gridLayout, gap: '0.75rem', padding: '0.45rem 0', color: 'var(--text-muted)', fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em', borderBottom: '1px solid var(--border-subtle)' }}>
                                 <div>{!isBusTable && etas[0]?.routeNo ? t.line : t.arrival}</div>
                                 <div>{isBusTable ? t.status : t.destination}</div>
-                                <div style={{ textAlign: 'right' }}>{rightColLabel}</div>
+                                <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{rightColLabel}</div>
                             </div>
 
                             {etas.map((eta, index) => {
@@ -113,6 +121,7 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                     : 'var(--text-color)';
                                 const isBus = isBusTable;
                                 const isFirst = index === 0;
+                                const isLrtRouteBadge = !isBus && Boolean(eta.routeNo) && !eta.id.startsWith('kmb-');
 
                                 return (
                                     <div
@@ -121,29 +130,37 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                         style={{
                                             display: 'grid',
                                             gridTemplateColumns: gridLayout,
-                                            gap: '1rem',
-                                            padding: isFirst ? '1rem 0.5rem' : '0.75rem 0',
-                                            margin: isFirst ? '0.5rem -0.5rem' : '0',
+                                            gap: '0.75rem',
+                                            padding: isFirst ? '0.85rem 0.65rem' : '0.72rem 0',
+                                            margin: isFirst ? '0.45rem -0.5rem' : '0',
                                             alignItems: 'center',
-                                            borderBottom: isFirst ? 'none' : '1px solid rgba(255,255,255,0.05)',
-                                            background: isFirst ? 'rgba(255,255,255,0.03)' : 'transparent',
+                                            borderBottom: isFirst ? 'none' : '1px solid var(--border-subtle)',
+                                            background: isFirst ? 'var(--highlight-row-bg)' : 'transparent',
                                             borderRadius: isFirst ? '12px' : '0',
-                                            border: isFirst ? '1px solid rgba(255,255,255,0.1)' : 'none',
-                                            boxShadow: isFirst ? '0 4px 12px rgba(0,0,0,0.2)' : 'none'
+                                            border: isFirst ? '1px solid var(--highlight-row-border)' : 'none',
+                                            boxShadow: isFirst ? 'var(--highlight-row-shadow)' : 'none'
                                         }}
                                     >
                                         <div style={{
-                                            fontSize: isFirst ? '1.25rem' : '1.125rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            fontSize: isFirst ? '1.15rem' : '1.02rem',
                                             fontWeight: isFirst ? 800 : 600,
-                                            color: routeColor,
-                                            textShadow: isFirst ? `0 0 20px ${routeColor}44` : 'none'
+                                            fontVariantNumeric: 'tabular-nums',
+                                            color: isLrtRouteBadge ? 'var(--text-color)' : routeColor,
                                         }}>
-                                            {isBus ? timeToDisplay : (eta.routeNo || timeToDisplay)}
+                                            {isBus ? (
+                                                timeToDisplay
+                                            ) : isLrtRouteBadge && eta.routeNo ? (
+                                                <LrtRouteBadge routeNo={eta.routeNo} color={routeColor} size={isFirst ? 'md' : 'sm'} />
+                                            ) : (
+                                                eta.routeNo || timeToDisplay
+                                            )}
                                         </div>
                                         <div>
                                             {isBus ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', alignItems: 'flex-start' }}>
-                                                    <div style={{ fontSize: '0.875rem', fontWeight: 500, color: eta.isScheduled ? '#e2e8f0' : '#10b981', background: eta.isScheduled ? 'rgba(255,255,255,0.05)' : 'rgba(16, 185, 129, 0.1)', padding: '2px 8px', borderRadius: '4px', display: 'inline-block' }}>
+                                                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: eta.isScheduled ? 'var(--text-muted)' : 'var(--arriving-text)', background: eta.isScheduled ? 'var(--drawer-bg)' : 'var(--arriving-bg)', border: `1px solid ${eta.isScheduled ? 'var(--border-color)' : 'transparent'}`, padding: '2px 8px', borderRadius: '6px', display: 'inline-block' }}>
                                                         {eta.isScheduled ? t.scheduled : t.realtime}
                                                     </div>
                                                     {eta.remark && !/scheduled|原定班次/i.test(eta.remark) && (
@@ -151,32 +168,26 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                                     )}
                                                 </div>
                                             ) : (
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                                                    <span style={{ fontSize: isFirst ? '1.1rem' : '1rem', fontWeight: isFirst ? 600 : 500 }}>{eta.destination}</span>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
+                                                    <span style={{ fontSize: isFirst ? '1.05rem' : '0.96rem', fontWeight: isFirst ? 700 : 600, color: 'var(--text-color)' }}>{eta.destination}</span>
                                                     {!isBus && (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                                                             {/* If column 1 shows a routeNo (LRT), the time caption is useful.
                                                                 If column 1 already shows the time (MTR, no routeNo), show platform instead. */}
                                                             {eta.routeNo
-                                                                ? (displayTime && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{displayTime}</span>)
-                                                                : (eta.platform && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{isTC ? `月台 ${eta.platform}` : `Plat. ${eta.platform}`}</span>)
+                                                                ? (displayTime && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{displayTime}</span>)
+                                                                : (eta.platform && (
+                                                                    <span
+                                                                        aria-label={isTC ? `月台 ${eta.platform}` : `Platform ${eta.platform}`}
+                                                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}
+                                                                    >
+                                                                        <PlatformBadge platform={eta.platform} color={trackColor} size="sm" />
+                                                                        <span>{isTC ? `${eta.platform} 號月台` : `Plat. ${eta.platform}`}</span>
+                                                                    </span>
+                                                                ))
                                                             }
                                                             {typeof eta.trainLength !== 'undefined' && eta.trainLength !== null && (
-                                                                (() => {
-                                                                    const displayCount = Math.min(2, Math.max(1, Number(eta.trainLength || 1)));
-                                                                    return (
-                                                                        <span aria-label={`${displayCount} cars`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.02)', padding: '2px 8px', borderRadius: '999px', border: '1px solid rgba(255,255,255,0.04)' }}>
-                                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style={{ display: 'block' }}>
-                                                                                <rect x="3" y="5" width="18" height="9" rx="2" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                                                                                <rect x="6" y="7.5" width="4" height="3" rx="0.4" fill="currentColor" />
-                                                                                <rect x="14" y="7.5" width="4" height="3" rx="0.4" fill="currentColor" />
-                                                                                <circle cx="8.5" cy="17" r="1.5" fill="currentColor" />
-                                                                                <circle cx="15.5" cy="17" r="1.5" fill="currentColor" />
-                                                                            </svg>
-                                                                            <span style={{ lineHeight: 1 }}>{displayCount}</span>
-                                                                        </span>
-                                                                    );
-                                                                })()
+                                                                <TrainCarDiagram count={Number(eta.trainLength)} isTC={isTC} />
                                                             )}
                                                         </div>
                                                     )}
@@ -185,19 +196,20 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                         </div>
                                         <div style={{
                                             textAlign: 'right',
-                                            fontSize: isFirst ? '1.125rem' : '1rem',
-                                            fontWeight: isFirst ? 700 : 600,
-                                            color: isDeparting || isArriving ? '#10b981' : '#e2e8f0'
+                                            fontSize: isFirst ? '1.12rem' : '0.98rem',
+                                            fontWeight: isFirst ? 800 : 600,
+                                            fontVariantNumeric: 'tabular-nums',
+                                            color: isDeparting || isArriving ? 'var(--arriving-text)' : 'var(--text-color)'
                                         }}>
                                             {isDeparting ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
-                                                    <span style={{ color: '#10b981', fontWeight: 700, fontSize: 'inherit' }}>{isTC ? '即將開出' : 'Departing'}</span>
-                                                    {displayTime && <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#10b981', opacity: 0.75 }}>({displayTime})</span>}
+                                                    <span style={{ color: 'var(--arriving-text)', fontWeight: 800, fontSize: 'inherit' }}>{isTC ? '即將開出' : 'Departing'}</span>
+                                                    {displayTime && <span style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--arriving-text)', opacity: 0.85 }}>({displayTime})</span>}
                                                 </div>
                                             ) : isArriving ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
-                                                    <span style={{ color: '#10b981', fontWeight: 700, fontSize: 'inherit' }}>{isTC ? '即將抵達' : 'Arriving'}</span>
-                                                    {displayTime && <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#10b981', opacity: 0.75 }}>({displayTime})</span>}
+                                                    <span style={{ color: 'var(--arriving-text)', fontWeight: 800, fontSize: 'inherit' }}>{isTC ? '即將抵達' : 'Arriving'}</span>
+                                                    {displayTime && <span style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--arriving-text)', opacity: 0.85 }}>({displayTime})</span>}
                                                 </div>
                                             ) : hasTtiMinutes ? (
                                                 // LRT: show relative minutes (from ttiMinutes)
@@ -219,7 +231,7 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                 })()}
             </div>
             {etas.some(e => e.isScheduled) && (
-                <div style={{ padding: '0.5rem 1rem', fontSize: '0.7rem', color: 'var(--text-muted)', borderTop: '1px solid rgba(255,255,255,0.05)', fontStyle: 'italic' }}>
+                <div style={{ padding: '0.5rem 1rem', fontSize: '0.72rem', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)', fontStyle: 'italic' }}>
                     {t.expectedNotice}
                 </div>
             )}

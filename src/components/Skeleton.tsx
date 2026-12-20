@@ -9,7 +9,7 @@ interface EtaSkeletonProps {
 export default function EtaSkeleton({ title }: EtaSkeletonProps) {
   return (
     <div className="glass-card" style={{ padding: 0, overflow: 'hidden', marginBottom: '1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderBottom: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderBottom: '1px solid var(--border-color)', background: 'var(--drawer-bg)' }}>
         <div className="shimmer" style={{ width: '6px', height: '24px', borderRadius: '4px' }} />
         <div className="shimmer" style={{ width: title ? '40%' : '120px', height: '18px' }} />
       </div>

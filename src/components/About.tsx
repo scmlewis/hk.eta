@@ -4,6 +4,7 @@ import { Database, Download, RefreshCw, Upload } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useMTRLineStatus } from '../hooks/useMTRLineStatus';
 import { MTR_LINE_COLORS } from '../constants/mtrData';
+import { MtrLineBadge } from './icons/TransitIcons';
 import { resetKmbCatalogCache } from '../services/kmbCatalog';
 import { resetCtbCatalogCache } from '../services/ctbApi';
 import { resetGmbCatalogCache } from '../services/gmbApi';
@@ -229,10 +230,10 @@ export default function About() {
                     const lineColor = MTR_LINE_COLORS[line] || 'var(--text-muted)';
                     return (
                         <div key={line} style={{
-                            display: 'flex', alignItems: 'center', gap: '0.5rem',
-                            padding: '0.5rem 0.7rem', borderRadius: '8px',
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid rgba(255,255,255,0.05)',
+                            display: 'flex', alignItems: 'center', gap: '0.45rem',
+                            padding: '0.48rem 0.6rem', borderRadius: '8px',
+                            background: 'var(--drawer-bg)',
+                            border: '1px solid var(--border-subtle)',
                         }}>
                             <span style={{
                                 width: '8px', height: '8px', borderRadius: '50%',
@@ -243,12 +244,9 @@ export default function About() {
                                 fontSize: '0.8rem', fontWeight: 600,
                                 color: 'var(--text-color)',
                                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                                flex: 1,
                             }}>{label}</span>
-                            <span style={{
-                                fontSize: '0.65rem', fontWeight: 700,
-                                color: lineColor, marginLeft: 'auto',
-                                opacity: 0.6,
-                            }}>{line}</span>
+                            <MtrLineBadge lineCode={line} color={lineColor} size="sm" />
                         </div>
                     );
                 })}
@@ -644,11 +642,11 @@ export default function About() {
                             display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
                             color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.85rem',
                             fontWeight: 500, padding: '0.5rem 0.7rem', borderRadius: '8px',
-                            background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)',
+                            background: 'var(--drawer-bg)', border: '1px solid var(--border-subtle)',
                             transition: 'all 0.15s',
                         }}
-                        onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-color)'; e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-muted)'; e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; }}
+                        onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-color)'; e.currentTarget.style.background = 'var(--surface-hover)'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-muted)'; e.currentTarget.style.background = 'var(--drawer-bg)'; }}
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -660,7 +658,7 @@ export default function About() {
                 ))}
             </div>
 
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', margin: '1.25rem 0 0', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div style={{ borderTop: '1px solid var(--border-color)', margin: '1.25rem 0 0', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {[
                     { href: 'https://github.com/scmlewis', label: 'scmlewis' },
                     { href: 'https://github.com/scmlewis/hk.eta', label: 'scmlewis/hk.eta' },

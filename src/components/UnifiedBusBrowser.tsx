@@ -363,7 +363,7 @@ export default function UnifiedBusBrowser({ searchQuery, onClearSearch, compactL
                                         </span>
                                     )}
                                     {item.isSpecial && (
-                                        <span style={{ fontSize: '0.68rem', color: '#fbbf24' }}>
+                                        <span style={{ fontSize: '0.68rem', color: 'var(--warning-text)' }}>
                                             · {isTC ? '特別' : 'Special'}
                                         </span>
                                     )}

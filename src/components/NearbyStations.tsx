@@ -1,23 +1,15 @@
-import { MapPin, Train, TramFront, Bus } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import type { NearbyStation, NearbyStationGroups } from '../utils/geolocation';
 import { MTR_LINE_NAMES } from '../utils/geolocation';
+import { getLineColor } from '../constants/mtrData';
 import { useAppStore } from '../store/useAppStore';
 import { OPERATOR_ORDER, OPERATORS } from '../constants/operators';
 import type { TransportMode } from '../types/eta';
+import { LrtRouteBadge, MtrLineBadge, TransitModeIcon } from './icons/TransitIcons';
 
 type Props = {
     stations: NearbyStationGroups;
     filterMode?: 'ALL' | TransportMode;
-};
-
-const MODE_ICON: Record<TransportMode, React.ReactNode> = {
-    MTR: <Train size={14} />,
-    LRT: <TramFront size={14} />,
-    BUS: <Bus size={14} />,
-    KMB: <Bus size={14} />,
-    CTB: <Bus size={14} />,
-    GMB: <Bus size={14} />,
-    NLB: <Bus size={14} />,
 };
 
 function formatDistance(km: number): string {
@@ -35,7 +27,6 @@ function resolveLineLabel(mode: TransportMode, line: string | undefined, isTC: b
         const names = MTR_LINE_NAMES[line];
         if (names) return isTC ? names.tc : names.en;
     }
-    // LRT, BUS, KMB: `line` is the route number — display as-is
     return line;
 }
 
@@ -54,20 +45,22 @@ function ModeSection({ mode, entries, isTC, onSelect, isLast }: SectionProps) {
     const modeLabel = isTC ? meta.labelTc : meta.labelEn;
 
     return (
-        <div style={{ borderBottom: isLast ? 'none' : '1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ borderBottom: isLast ? 'none' : '1px solid var(--border-color)' }}>
             {/* Mode sub-header */}
             <div style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.45rem 0.9rem 0.3rem',
+                gap: '0.4rem',
+                padding: '0.5rem 0.9rem 0.35rem',
+                background: 'var(--drawer-bg)',
+                borderBottom: '1px solid var(--border-subtle)',
                 color: meta.color,
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                letterSpacing: '0.05em',
+                fontSize: '0.73rem',
+                fontWeight: 800,
+                letterSpacing: '0.04em',
                 textTransform: 'uppercase',
             }}>
-                {MODE_ICON[mode]}
+                <TransitModeIcon mode={mode} size={14} color={meta.color} />
                 <span>{modeLabel}</span>
             </div>
 
@@ -76,58 +69,70 @@ function ModeSection({ mode, entries, isTC, onSelect, isLast }: SectionProps) {
                 const displayName = isTC ? (station.nameTc || station.name) : station.name;
                 const lineLabel = resolveLineLabel(mode, station.line, isTC);
                 const isLastRow = index === entries.length - 1;
+                const badgeColor = station.line ? getLineColor(station.line) : meta.color;
 
                 return (
                     <button
                         key={`${station.mode}:${station.id}:${index}`}
                         type="button"
+                        className="station-row"
                         onClick={() => onSelect(station)}
                         style={{
                             width: '100%',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            padding: '0.55rem 0.9rem 0.55rem 2rem',
-                            background: 'none',
+                            padding: '0.62rem 0.9rem',
+                            background: 'transparent',
                             border: 'none',
-                            borderBottom: isLastRow ? 'none' : '1px solid rgba(255,255,255,0.04)',
+                            borderBottom: isLastRow ? 'none' : '1px solid var(--border-subtle)',
                             cursor: 'pointer',
                             textAlign: 'left',
-                            gap: '0.75rem',
+                            gap: '0.7rem',
                             transition: 'background 0.15s',
+                            color: 'var(--text-color)',
                         }}
-                        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')}
-                        onMouseLeave={e => (e.currentTarget.style.background = 'none')}
                     >
-                        {/* Name + line info */}
-                        <div style={{ minWidth: 0 }}>
-                            <div style={{
-                                color: 'var(--text-primary)',
-                                fontSize: '0.91rem',
-                                fontWeight: 600,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}>
-                                {displayName}
-                            </div>
-                            {lineLabel && (
-                                <div style={{ color: 'var(--text-muted)', fontSize: '0.74rem', marginTop: '0.08rem' }}>
-                                    {lineLabel}
-                                </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+                            {mode === 'MTR' && station.line ? (
+                                <MtrLineBadge lineCode={station.line} color={badgeColor} size="sm" />
+                            ) : mode === 'LRT' && station.line ? (
+                                <LrtRouteBadge routeNo={station.line} color={badgeColor} size="sm" />
+                            ) : (
+                                <TransitModeIcon mode={mode} size={16} color={meta.color} />
                             )}
+                            {/* Name + line info */}
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{
+                                    color: 'var(--text-color)',
+                                    fontSize: '0.92rem',
+                                    fontWeight: 700,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}>
+                                    {displayName}
+                                </div>
+                                {lineLabel && (
+                                    <div style={{ color: 'var(--text-muted)', fontSize: '0.73rem', marginTop: '0.06rem' }}>
+                                        {lineLabel}
+                                    </div>
+                                )}
+                            </div>
                         </div>
 
                         {/* Distance badge */}
                         <span style={{
                             flexShrink: 0,
-                            fontSize: '0.74rem',
-                            fontWeight: 600,
+                            fontSize: '0.73rem',
+                            fontWeight: 700,
                             color: 'var(--text-muted)',
-                            background: 'rgba(255,255,255,0.06)',
-                            borderRadius: '8px',
-                            padding: '0.18rem 0.5rem',
+                            background: 'var(--drawer-bg)',
+                            border: '1px solid var(--border-color)',
+                            borderRadius: '999px',
+                            padding: '0.16rem 0.52rem',
                             whiteSpace: 'nowrap',
+                            fontVariantNumeric: 'tabular-nums',
                         }}>
                             {formatDistance(station.distanceKm)}
                         </span>

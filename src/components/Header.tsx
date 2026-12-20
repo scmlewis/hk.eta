@@ -95,7 +95,7 @@ export default function Header() {
                     )}
                     {!isDetailView && (
                         <>
-                            <span style={{ height: '1rem', width: '1px', background: 'rgba(255,255,255,0.1)' }}></span>
+                            <span style={{ height: '1rem', width: '1px', background: 'var(--border-color)' }}></span>
                             <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                                 {getHeaderSubtitle()}
                             </span>
