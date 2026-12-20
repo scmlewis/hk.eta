@@ -355,6 +355,42 @@ export function computeNearbyCtbRoutes(
         .slice(0, maxRoutes);
 }
 
+export const MAX_ROUTE_REACH_KM = 1.5;
+
+export interface NearestStopMatch<T> {
+    stop: T;
+    distKm: number;
+    withinReach: boolean;
+}
+
+/**
+ * Finds the closest stop with valid coordinates and checks whether it is within
+ * reasonable walking reach (default 1.5 km) of the user's current location.
+ */
+export function findNearestReachableStop<T extends { lat?: number; lng?: number }>(
+    userLat: number,
+    userLng: number,
+    stops: T[],
+    maxReachKm: number = MAX_ROUTE_REACH_KM
+): NearestStopMatch<T> | null {
+    let best: T | null = null;
+    let bestDist = Infinity;
+    for (const s of stops) {
+        if (typeof s.lat !== 'number' || typeof s.lng !== 'number') continue;
+        const d = haversineDistanceKm(userLat, userLng, s.lat, s.lng);
+        if (d < bestDist) {
+            bestDist = d;
+            best = s;
+        }
+    }
+    if (!best || !Number.isFinite(bestDist)) return null;
+    return {
+        stop: best,
+        distKm: bestDist,
+        withinReach: bestDist <= maxReachKm,
+    };
+}
+
 /** Loads KMB & CTB catalogs on demand and returns unified nearby KMB + Citybus + MTR Bus routes. */
 export async function findNearbyBusRoutes(
     userLat: number,
@@ -371,8 +407,9 @@ export async function findNearbyBusRoutes(
     ]);
 
     const jointSet = buildJointKmbCtbRouteSet(kmbRoutes, ctbRoutes);
+    // Respect explicit user-selected radius strictly (no silent expansion to 1.5 km)
     const radiusOpts = radiusKm
-        ? { primaryRadiusKm: radiusKm, fallbackRadiusKm: Math.max(radiusKm, 1.5) }
+        ? { primaryRadiusKm: radiusKm, fallbackRadiusKm: radiusKm }
         : undefined;
 
     let kmb: NearbyBusRouteItem[] = [];

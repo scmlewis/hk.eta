@@ -14,7 +14,8 @@ import { normalizeStopId } from '../services/busStops';
 import { getMtrBusDirections } from '../services/mtrBusRoute';
 import { fetchMergedJointEta } from '../services/jointBusEta';
 import { fetchRealRouteGeometry } from '../services/routeGeometry';
-import { getCurrentPosition, haversineDistanceKm } from '../utils/geolocation';
+import { getCurrentPosition } from '../utils/geolocation';
+import { findNearestReachableStop, MAX_ROUTE_REACH_KM } from '../services/nearbyBusRoutes';
 import { formatEnglishTransitName } from '../utils/text';
 import { formatEtaText, formatUpdatedClock, getEtaUrgency, getHeadwayGapMinutes } from '../utils/etaFormat';
 import StopRoutesModal from './StopRoutesModal';
@@ -489,7 +490,7 @@ function InlineStopEta({
 }
 
 export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
-    const { language, setSelectedBusRoute, favoriteStations, toggleFavorite, lastNearbyCoords } = useAppStore();
+    const { language, setSelectedBusRoute, favoriteStations, toggleFavorite, lastNearbyCoords, setLastNearbyCoords } = useAppStore();
     const isTC = language === 'TC';
     const op = OPERATORS[route.mode];
 
@@ -498,6 +499,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const [mapExpanded, setMapExpanded] = useState(false);
     const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [nearestInfo, setNearestInfo] = useState<{ stopId: string; distKm: number } | null>(null);
+    const [outOfReachDistKm, setOutOfReachDistKm] = useState<number | null>(null);
     const [isLocatingStop, setIsLocatingStop] = useState(false);
     const [locError, setLocError] = useState<string | null>(null);
     const [copiedLink, setCopiedLink] = useState(false);
@@ -545,6 +547,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     useEffect(() => {
         setExpandedStopId(route.initialStopId ?? null);
         setNearestInfo(null);
+        setOutOfReachDistKm(null);
         setLocError(null);
     }, [route.mode, route.route, route.bound, route.serviceType, route.gmbRouteId, route.gmbRouteSeq, route.nlbRouteId, route.mtrBusDir, route.initialStopId]);
 
@@ -717,29 +720,27 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
         }
         setIsLocatingStop(true);
         setLocError(null);
+        setOutOfReachDistKm(null);
         try {
             const coords = await getCurrentPosition();
-            let best: NormalizedBusStop | null = null;
-            let bestDist = Infinity;
-            for (const s of stopsWithCoords) {
-                const d = haversineDistanceKm(coords.latitude, coords.longitude, s.lat!, s.lng!);
-                if (d < bestDist) {
-                    bestDist = d;
-                    best = s;
-                }
-            }
-            if (best) {
-                setUserCoords({ lat: coords.latitude, lng: coords.longitude });
-                setNearestInfo({ stopId: best.id, distKm: bestDist });
-                setExpandedStopId(best.id);
-                scrollStopIntoAnchor(best.id);
+            const freshCoords = { lat: coords.latitude, lng: coords.longitude };
+            setUserCoords(freshCoords);
+            setLastNearbyCoords?.(freshCoords);
+            const match = findNearestReachableStop(coords.latitude, coords.longitude, stopsWithCoords, MAX_ROUTE_REACH_KM);
+            if (match && match.withinReach) {
+                setNearestInfo({ stopId: match.stop.id, distKm: match.distKm });
+                setExpandedStopId(match.stop.id);
+                scrollStopIntoAnchor(match.stop.id);
+            } else {
+                setNearestInfo(null);
+                setOutOfReachDistKm(match ? match.distKm : null);
             }
         } catch (err) {
             setLocError(typeof err === 'string' ? err : (isTC ? '無法取得定位' : 'Unable to get location'));
         } finally {
             setIsLocatingStop(false);
         }
-    }, [stops, isLocatingStop, isTC, scrollStopIntoAnchor]);
+    }, [stops, isLocatingStop, isTC, scrollStopIntoAnchor, setLastNearbyCoords]);
 
     const toStation = (stop: NormalizedBusStop): Station => ({
         id: stop.id,
@@ -793,6 +794,14 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const canReverse = !route.isCircular && hasReverseDir !== false;
     const hasCoords = Boolean(stops?.some((s) => typeof s.lat === 'number' && typeof s.lng === 'number'));
     const canShowMap = hasCoords || (route.mode === 'GMB' && Boolean(stops && stops.length > 0));
+
+    // Check if the route is already known to be out of walking reach (> 1.5 km) of the user's GPS position
+    const knownCoords = userCoords ?? lastNearbyCoords;
+    const knownRouteReach = useMemo(() => {
+        if (!knownCoords || !stops || stops.length === 0) return null;
+        return findNearestReachableStop(knownCoords.lat, knownCoords.lng, stops, MAX_ROUTE_REACH_KM);
+    }, [knownCoords, stops]);
+    const isKnownOutOfReach = Boolean(knownRouteReach && !knownRouteReach.withinReach);
 
     // Lazily resolve GMB stop coordinates only when the user opens the map on a GMB route
     const gmbStopIdsKey = route.mode === 'GMB' && stops ? stops.map((s) => s.id).join(',') : '';
@@ -914,12 +923,29 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                         {hasCoords && (
                             <button
                                 type="button"
-                                aria-label={isTC ? '跳至最近車站' : 'Snap to nearest stop'}
-                                title={isTC ? '跳至最近車站' : 'Snap to nearest stop'}
+                                aria-label={
+                                    isKnownOutOfReach && knownRouteReach
+                                        ? (isTC
+                                            ? `最近車站相距 ${formatDist(knownRouteReach.distKm)}，點擊重新定位`
+                                            : `Closest stop is ${formatDist(knownRouteReach.distKm)} away — tap to re-check GPS`)
+                                        : (isTC ? '跳至最近車站' : 'Snap to nearest stop')
+                                }
+                                title={
+                                    isKnownOutOfReach && knownRouteReach
+                                        ? (isTC
+                                            ? `此路線不在附近（最近 ${formatDist(knownRouteReach.distKm)}），點擊重新定位`
+                                            : `Route out of reach (${formatDist(knownRouteReach.distKm)} away) — tap to re-check GPS`)
+                                        : (isTC ? '跳至最近車站' : 'Snap to nearest stop')
+                                }
                                 onClick={handleSnapNearestStop}
                                 disabled={isLocatingStop}
                                 className="refresh-btn"
-                                style={{ width: '36px', height: '36px', color: nearestInfo ? '#38bdf8' : 'var(--text-muted)' }}
+                                style={{
+                                    width: '36px',
+                                    height: '36px',
+                                    color: nearestInfo ? '#38bdf8' : 'var(--text-muted)',
+                                    opacity: isKnownOutOfReach && !isLocatingStop ? 0.48 : 1,
+                                }}
                             >
                                 {isLocatingStop ? <Loader2 size={16} className="spin" /> : <LocateFixed size={16} />}
                             </button>
@@ -948,6 +974,26 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                         </button>
                     </div>
                 </div>
+
+                {outOfReachDistKm !== null && !locError && (
+                    <div
+                        role="status"
+                        style={{
+                            marginTop: '0.5rem',
+                            padding: '0.38rem 0.65rem',
+                            borderRadius: '8px',
+                            background: 'var(--drawer-bg)',
+                            border: '1px solid var(--border-color)',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            color: 'var(--text-muted)',
+                        }}
+                    >
+                        {isTC
+                            ? `此路線 ${MAX_ROUTE_REACH_KM} 公里內沒有車站（最近車站相距 ${formatDist(outOfReachDistKm)}）`
+                            : `No stops on this route within ${MAX_ROUTE_REACH_KM} km (closest is ${formatDist(outOfReachDistKm)} away)`}
+                    </div>
+                )}
 
                 {locError && (
                     <div role="alert" style={{ marginTop: '0.5rem', fontSize: '0.76rem', color: 'var(--error-text)' }}>
@@ -990,7 +1036,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                 isLoadingGeometry={loadingRouteGeometry}
                                 activeStopId={expandedStopId}
                                 nearestStopId={nearestInfo?.stopId}
-                                userLocation={userCoords ?? lastNearbyCoords}
+                                userLocation={isKnownOutOfReach ? null : (userCoords ?? lastNearbyCoords)}
                                 expanded={mapExpanded}
                                 onToggleExpand={() => setMapExpanded((v) => !v)}
                                 onSelectStop={handleMapStopSelect}
