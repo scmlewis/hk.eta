@@ -285,54 +285,76 @@ export default function RouteKeypad() {
                     </button>
                 </div>
 
-                {/* Wide 2-column valid next letters */}
-                <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(2, 1fr)',
-                        gap: '0.38rem',
-                        alignContent: 'start',
-                        maxHeight: '210px',
-                        overflowY: 'auto',
-                        paddingRight: '1px',
-                    }}
-                >
-                    {activeLetters.length > 0 ? (
-                        activeLetters.map((letter) => (
-                            <button
-                                key={letter}
-                                type="button"
-                                onClick={() => append(letter)}
+                {/* Wide 2-column valid next letters with subtle scroll-more cue */}
+                <div style={{ position: 'relative', maxHeight: '210px' }}>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(2, 1fr)',
+                            gap: '0.38rem',
+                            alignContent: 'start',
+                            maxHeight: '210px',
+                            overflowY: 'auto',
+                            paddingRight: '1px',
+                            paddingBottom: activeLetters.length > 8 ? '1.1rem' : 0,
+                        }}
+                    >
+                        {activeLetters.length > 0 ? (
+                            activeLetters.map((letter) => (
+                                <button
+                                    key={letter}
+                                    type="button"
+                                    onClick={() => append(letter)}
+                                    style={{
+                                        ...digitKeyStyle,
+                                        height: '48px',
+                                        fontSize: '1rem',
+                                        background: 'rgba(59, 130, 246, 0.14)',
+                                        borderColor: 'rgba(59, 130, 246, 0.35)',
+                                        color: 'var(--primary-color)',
+                                    }}
+                                >
+                                    {letter}
+                                </button>
+                            ))
+                        ) : (
+                            <div
                                 style={{
-                                    ...digitKeyStyle,
-                                    height: '48px',
-                                    fontSize: '1rem',
-                                    background: 'rgba(59, 130, 246, 0.14)',
-                                    borderColor: 'rgba(59, 130, 246, 0.35)',
-                                    color: 'var(--primary-color)',
+                                    gridColumn: '1 / -1',
+                                    height: '210px',
+                                    borderRadius: '11px',
+                                    border: '1px dashed var(--border-color)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    textAlign: 'center',
+                                    padding: '0.5rem',
+                                    fontSize: '0.74rem',
+                                    color: 'var(--text-muted)',
+                                    opacity: 0.75,
                                 }}
                             >
-                                {letter}
-                            </button>
-                        ))
-                    ) : (
+                                {isTC ? '無適用字母' : 'No letter suffix'}
+                            </div>
+                        )}
+                    </div>
+                    {activeLetters.length > 8 && (
                         <div
+                            aria-hidden="true"
                             style={{
-                                gridColumn: '1 / -1',
-                                height: '210px',
-                                borderRadius: '11px',
-                                border: '1px dashed var(--border-color)',
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                height: '24px',
+                                pointerEvents: 'none',
+                                background: 'linear-gradient(to bottom, transparent, var(--nav-bg))',
                                 display: 'flex',
-                                alignItems: 'center',
+                                alignItems: 'flex-end',
                                 justifyContent: 'center',
-                                textAlign: 'center',
-                                padding: '0.5rem',
-                                fontSize: '0.74rem',
-                                color: 'var(--text-muted)',
-                                opacity: 0.75,
                             }}
                         >
-                            {isTC ? '無適用字母' : 'No letter suffix'}
+                            <ChevronDown size={13} style={{ color: 'var(--text-muted)', opacity: 0.8 }} />
                         </div>
                     )}
                 </div>

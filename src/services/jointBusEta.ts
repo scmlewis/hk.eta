@@ -121,6 +121,37 @@ export function mergeChronologicalEtas(kmbEtas: ETA[], ctbEtas: ETA[]): ETA[] {
 }
 
 /**
+ * Resolves the Citybus counterpart stop for a jointly operated KMB·CTB route by coordinate
+ * (trying the requested bound first, then the opposite bound if KMB/CTB invert O/I) and fetches live CTB ETAs.
+ */
+export async function fetchCtbCounterpartEta(
+    route: string,
+    bound: 'O' | 'I',
+    lat: number | undefined,
+    lng: number | undefined,
+    lang: 'EN' | 'TC'
+): Promise<ETA[]> {
+    try {
+        const primaryStops = await getCachedCtbRouteStops(route, bound);
+        const matchedPrimary = matchNearestStopByCoord(lat, lng, primaryStops);
+        if (matchedPrimary) {
+            const res = await fetchCtbEta(matchedPrimary.id, route, bound, lang);
+            return res.etas;
+        }
+        const altBound: 'O' | 'I' = bound === 'O' ? 'I' : 'O';
+        const altStops = await getCachedCtbRouteStops(route, altBound);
+        const matchedAlt = matchNearestStopByCoord(lat, lng, altStops);
+        if (matchedAlt) {
+            const res = await fetchCtbEta(matchedAlt.id, route, altBound, lang);
+            return res.etas;
+        }
+        return [];
+    } catch {
+        return [];
+    }
+}
+
+/**
  * Fetches live ETAs from BOTH KMB and Citybus for a jointly operated route at a given stop,
  * returning a single chronologically sorted queue with operator badges.
  */
@@ -148,22 +179,13 @@ export async function fetchMergedJointEta(params: {
     } = params;
 
     if (primaryOperator === 'KMB') {
-        const [kmbRes, ctbRes] = await Promise.all([
+        const [kmbRes, ctbEtas] = await Promise.all([
             fetchKmbEta(stopId, route, serviceType, bound, lang).catch(() => ({ etas: [] as ETA[] })),
-            (async () => {
-                try {
-                    const ctbStops = await getCachedCtbRouteStops(route, bound);
-                    const matched = matchNearestStopByCoord(lat, lng, ctbStops);
-                    if (!matched) return { etas: [] as ETA[] };
-                    return await fetchCtbEta(matched.id, route, bound, lang);
-                } catch {
-                    return { etas: [] as ETA[] };
-                }
-            })(),
+            fetchCtbCounterpartEta(route, bound, lat, lng, lang),
         ]);
 
-        const merged = mergeChronologicalEtas(kmbRes.etas, ctbRes.etas);
-        return { etas: merged, isMerged: ctbRes.etas.length > 0 };
+        const merged = mergeChronologicalEtas(kmbRes.etas, ctbEtas);
+        return { etas: merged, isMerged: ctbEtas.length > 0 };
     }
 
     // Primary operator is Citybus — try matching KMB stop if candidates provided

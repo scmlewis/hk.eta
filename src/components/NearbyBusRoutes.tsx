@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bus } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { fetchKmbStopEta } from '../services/kmbApi';
 import { fetchCtbEta } from '../services/ctbApi';
+import { fetchCtbCounterpartEta, mergeChronologicalEtas } from '../services/jointBusEta';
 import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
@@ -20,12 +21,27 @@ function formatDist(km: number): string {
     return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
 }
 
+async function runBatch<T, R>(items: T[], batchSize: number, worker: (item: T) => Promise<R>): Promise<R[]> {
+    const out: R[] = [];
+    for (let i = 0; i < items.length; i += batchSize) {
+        const chunk = items.slice(i, i + batchSize);
+        const res = await Promise.all(chunk.map(worker));
+        out.push(...res);
+    }
+    return out;
+}
+
 export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
-    const { language, etaFormat, setSelectedBusRoute } = useAppStore();
-    const [showOffHours, setShowOffHours] = useState(false);
+    const {
+        language,
+        etaFormat,
+        nearbyShowOffHours: showOffHours,
+        setNearbyShowOffHours: setShowOffHours,
+        setSelectedBusRoute,
+    } = useAppStore();
     const isTC = language === 'TC';
 
-    // Collect unique KMB physical stops & unique MTR Bus routes for batch live ETA fetch
+    // Collect ALL unique KMB physical stops, MTR Bus routes, CTB targets, and joint KMB·CTB routes
     const uniqueKmbStopIds = useMemo(() => {
         const seen = new Set<string>();
         const ids: string[] = [];
@@ -34,10 +50,23 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
             if (!seen.has(item.stopId)) {
                 seen.add(item.stopId);
                 ids.push(item.stopId);
-                if (ids.length >= 16) break;
             }
         }
         return ids;
+    }, [items]);
+
+    const jointKmbItems = useMemo(() => {
+        const seen = new Set<string>();
+        const list: NearbyBusRouteItem[] = [];
+        for (const item of items) {
+            if (item.mode !== 'KMB' || !item.isJointKmbCtb) continue;
+            const key = `${item.stopId}_${item.route.toUpperCase()}_${item.bound ?? 'O'}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                list.push(item);
+            }
+        }
+        return list;
     }, [items]);
 
     const uniqueMtrBusRoutes = useMemo(() => {
@@ -48,7 +77,6 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
             if (!seen.has(item.route)) {
                 seen.add(item.route);
                 routes.push(item.route);
-                if (routes.length >= 12) break;
             }
         }
         return routes;
@@ -63,7 +91,6 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
             if (!seen.has(key)) {
                 seen.add(key);
                 list.push({ stopId: item.stopId, route: item.route, bound: item.bound });
-                if (list.length >= 16) break;
             }
         }
         return list;
@@ -81,40 +108,49 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
         [ctbTargets]
     );
 
+    const jointKmbKey = useMemo(
+        () => jointKmbItems.map((j) => `${j.stopId}:${j.route}:${j.bound ?? 'O'}`).join(','),
+        [jointKmbItems]
+    );
+
     const { data: etasByStopRoute, isLoading } = useQuery<Record<string, ETA[]>>({
-        queryKey: ['nearby-bus-stop-etas', uniqueKmbStopIds.join(','), uniqueMtrBusRoutes.join(','), ctbTargetKey, language],
+        queryKey: ['nearby-bus-stop-etas', uniqueKmbStopIds.join(','), uniqueMtrBusRoutes.join(','), ctbTargetKey, jointKmbKey, language],
         queryFn: async () => {
-            const [kmbResults, mtrBusResults, ctbResults] = await Promise.all([
-                Promise.all(
-                    uniqueKmbStopIds.map(async (stopId) => {
-                        try {
-                            const res = await fetchKmbStopEta(stopId, language);
-                            return { stopId, etas: res.etas };
-                        } catch {
-                            return { stopId, etas: [] as ETA[] };
-                        }
-                    })
-                ),
-                Promise.all(
-                    uniqueMtrBusRoutes.map(async (routeNo) => {
-                        try {
-                            const etas = await fetchBus(routeNo, language);
-                            return { routeNo, etas };
-                        } catch {
-                            return { routeNo, etas: [] as (ETA & { stopId: string })[] };
-                        }
-                    })
-                ),
-                Promise.all(
-                    ctbTargets.map(async ({ stopId, route, bound }) => {
-                        try {
-                            const res = await fetchCtbEta(stopId, route, bound, language);
-                            return { stopId, route, bound, etas: res.etas };
-                        } catch {
-                            return { stopId, route, bound, etas: [] as ETA[] };
-                        }
-                    })
-                ),
+            const [kmbResults, mtrBusResults, ctbResults, jointCtbResults] = await Promise.all([
+                runBatch(uniqueKmbStopIds, 8, async (stopId) => {
+                    try {
+                        const res = await fetchKmbStopEta(stopId, language);
+                        return { stopId, etas: res.etas };
+                    } catch {
+                        return { stopId, etas: [] as ETA[] };
+                    }
+                }),
+                runBatch(uniqueMtrBusRoutes, 8, async (routeNo) => {
+                    try {
+                        const etas = await fetchBus(routeNo, language);
+                        return { routeNo, etas };
+                    } catch {
+                        return { routeNo, etas: [] as (ETA & { stopId: string })[] };
+                    }
+                }),
+                runBatch(ctbTargets, 10, async ({ stopId, route, bound }) => {
+                    try {
+                        const res = await fetchCtbEta(stopId, route, bound, language);
+                        return { stopId, route, bound, etas: res.etas };
+                    } catch {
+                        return { stopId, route, bound, etas: [] as ETA[] };
+                    }
+                }),
+                runBatch(jointKmbItems, 8, async (item) => {
+                    const etas = await fetchCtbCounterpartEta(
+                        item.route,
+                        item.bound ?? 'O',
+                        item.lat,
+                        item.lng,
+                        language
+                    );
+                    return { stopId: item.stopId, route: item.route, etas };
+                }),
             ]);
             const map: Record<string, ETA[]> = {};
             for (const { stopId, etas } of kmbResults) {
@@ -124,6 +160,12 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                     if (!map[key]) map[key] = [];
                     map[key].push(eta);
                 }
+            }
+            // Merge Citybus counterpart ETAs into joint KMB·CTB routes chronologically
+            for (const { stopId, route, etas } of jointCtbResults) {
+                if (etas.length === 0) continue;
+                const key = `KMB_${stopId}_${route.toUpperCase()}`;
+                map[key] = mergeChronologicalEtas(map[key] ?? [], etas);
             }
             for (const { routeNo, etas } of mtrBusResults) {
                 for (const eta of etas) {
@@ -211,7 +253,7 @@ export default function NearbyBusRoutes({ items }: NearbyBusRoutesProps) {
                     {offHoursCount > 0 && (
                         <button
                             type="button"
-                            onClick={() => setShowOffHours((v) => !v)}
+                            onClick={() => setShowOffHours(!showOffHours)}
                             style={{
                                 fontSize: '0.68rem',
                                 fontWeight: 700,

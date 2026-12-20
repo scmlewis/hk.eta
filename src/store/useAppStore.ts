@@ -20,6 +20,8 @@ export type NearbyRadiusKm = 0.1 | 0.25 | 0.5 | 1;
 
 export type FavGroup = 'ALL' | 'MORNING' | 'HOME';
 
+export type NearbyModeFilter = 'ALL' | 'MTR' | 'LRT' | 'BUS';
+
 export interface RecentItem {
     id: string;
     kind: 'station' | 'busRoute';
@@ -140,6 +142,7 @@ interface AppState {
     searchQuery: string;
     selectedStation: Station | null;
     selectedBusRoute: ActiveBusRoute | null;
+    previousBusRoute: ActiveBusRoute | null;
     pinnedStop: Station | null;
     returnAnchorGroupKey: string | null;
     favoriteStations: Station[];
@@ -147,6 +150,9 @@ interface AppState {
     recentItems: RecentItem[];
     // Ephemeral UI & Geolocation state (not persisted)
     isKeypadOpen: boolean;
+    favGroupFilter: FavGroup | null;
+    nearbyModeFilter: NearbyModeFilter;
+    nearbyShowOffHours: boolean;
     nearbyStations: NearbyStationGroups | null;
     nearbyBusRoutes: NearbyBusRouteItem[];
     lastNearbyCoords: { lat: number; lng: number } | null;
@@ -165,6 +171,11 @@ interface AppState {
     setIsKeypadOpen: (open: boolean) => void;
     setSelectedStation: (station: Station | null) => void;
     setSelectedBusRoute: (route: ActiveBusRoute | null) => void;
+    pushBusRoute: (route: ActiveBusRoute) => void;
+    popBusRoute: () => void;
+    setFavGroupFilter: (group: FavGroup | null) => void;
+    setNearbyModeFilter: (filter: NearbyModeFilter) => void;
+    setNearbyShowOffHours: (show: boolean) => void;
     setPinnedStop: (station: Station | null) => void;
     setReturnAnchorGroupKey: (groupKey: string | null) => void;
     toggleFavorite: (station: Station) => void;
@@ -210,12 +221,16 @@ export const useAppStore = create<AppState>()(
             searchQuery: '',
             selectedStation: null,
             selectedBusRoute: null,
+            previousBusRoute: null,
             pinnedStop: null,
             returnAnchorGroupKey: null,
             favoriteStations: [],
             favoriteGroups: {},
             recentItems: [],
             isKeypadOpen: false,
+            favGroupFilter: null,
+            nearbyModeFilter: 'ALL',
+            nearbyShowOffHours: false,
             nearbyStations: null,
             nearbyBusRoutes: [],
             lastNearbyCoords: null,
@@ -226,6 +241,7 @@ export const useAppStore = create<AppState>()(
                 searchQuery: '',
                 selectedStation: null,
                 selectedBusRoute: null,
+                previousBusRoute: null,
                 isKeypadOpen: false,
                 returnAnchorGroupKey: null,
                 nearbyStations: tab === 'NEARBY' ? state.nearbyStations : null,
@@ -238,6 +254,7 @@ export const useAppStore = create<AppState>()(
                 searchQuery: '',
                 selectedStation: null,
                 selectedBusRoute: null,
+                previousBusRoute: null,
                 isKeypadOpen: false,
                 returnAnchorGroupKey: null,
             }),
@@ -275,7 +292,7 @@ export const useAppStore = create<AppState>()(
             }),
             setSelectedBusRoute: (route) => set((state) => {
                 if (!route) {
-                    return { selectedBusRoute: null };
+                    return { selectedBusRoute: null, previousBusRoute: null };
                 }
                 const recentId = `bus:${route.mode}:${route.route}:${route.bound ?? route.mtrBusDir ?? route.gmbRegion ?? route.nlbRouteId ?? ''}`;
                 const entry: RecentItem = {
@@ -291,10 +308,38 @@ export const useAppStore = create<AppState>()(
                 };
                 return {
                     selectedBusRoute: route,
+                    previousBusRoute: null,
                     isKeypadOpen: false,
                     recentItems: [entry, ...state.recentItems.filter((r) => r.id !== recentId)].slice(0, 6),
                 };
             }),
+            pushBusRoute: (route) => set((state) => {
+                const recentId = `bus:${route.mode}:${route.route}:${route.bound ?? route.mtrBusDir ?? route.gmbRegion ?? route.nlbRouteId ?? ''}`;
+                const entry: RecentItem = {
+                    id: recentId,
+                    kind: 'busRoute',
+                    labelEn: route.route,
+                    labelTc: route.route,
+                    sublabelEn: route.destEn,
+                    sublabelTc: route.destTc,
+                    mode: route.mode,
+                    busRoute: { ...route, initialStopId: undefined },
+                    timestamp: Date.now(),
+                };
+                return {
+                    previousBusRoute: state.selectedBusRoute,
+                    selectedBusRoute: route,
+                    isKeypadOpen: false,
+                    recentItems: [entry, ...state.recentItems.filter((r) => r.id !== recentId)].slice(0, 6),
+                };
+            }),
+            popBusRoute: () => set((state) => ({
+                selectedBusRoute: state.previousBusRoute,
+                previousBusRoute: null,
+            })),
+            setFavGroupFilter: (favGroupFilter) => set({ favGroupFilter }),
+            setNearbyModeFilter: (nearbyModeFilter) => set({ nearbyModeFilter }),
+            setNearbyShowOffHours: (nearbyShowOffHours) => set({ nearbyShowOffHours }),
             setReturnAnchorGroupKey: (groupKey) => set({ returnAnchorGroupKey: groupKey }),
             toggleFavorite: (station) => set((state) => {
                 const targetKey = getStationFavoriteKey(station);
@@ -308,7 +353,8 @@ export const useAppStore = create<AppState>()(
                     };
                 }
                 return {
-                    favoriteStations: [...state.favoriteStations, station]
+                    favoriteStations: [...state.favoriteStations, station],
+                    favGroupFilter: 'ALL',
                 };
             }),
             setFavoriteGroup: (station, group) => set((state) => {

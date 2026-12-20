@@ -103,6 +103,11 @@ function App() {
     document.documentElement.lang = language === 'TC' ? 'zh-Hant' : 'en';
   }, [language]);
 
+  // Reset scroll position when switching top-level tabs so content never starts hidden beneath Header / PinnedEtaBar
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [currentTab]);
+
   const seoKey = currentTab === 'TRANSIT' && activeModeFilter !== 'ALL' ? activeModeFilter : currentTab;
   const tabSeo = TAB_SEO[seoKey] ?? TAB_SEO.TRANSIT;
   const langKey = language === 'TC' ? 'tc' : 'en';

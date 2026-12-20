@@ -494,6 +494,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
 
     const [expandedStopId, setExpandedStopId] = useState<string | null>(route.initialStopId ?? null);
     const [showMap, setShowMap] = useState(false);
+    const [mapExpanded, setMapExpanded] = useState(false);
     const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [nearestInfo, setNearestInfo] = useState<{ stopId: string; distKm: number } | null>(null);
     const [isLocatingStop, setIsLocatingStop] = useState(false);
@@ -558,8 +559,13 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
 
     const handleMapStopSelect = useCallback((stopId: string) => {
         setExpandedStopId(stopId);
-        scrollStopIntoAnchor(stopId);
-    }, [scrollStopIntoAnchor]);
+        if (mapExpanded) {
+            setMapExpanded(false);
+            window.setTimeout(() => scrollStopIntoAnchor(stopId), 230);
+        } else {
+            scrollStopIntoAnchor(stopId);
+        }
+    }, [mapExpanded, scrollStopIntoAnchor]);
 
     // Fetch ordered stop list for the active route
     const { data: stops, isLoading, isError, error } = useQuery<NormalizedBusStop[], Error>({
@@ -760,6 +766,30 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const origLabel = isTC
         ? (route.origTc || route.origEn || '')
         : formatEnglishTransitName(route.origEn || route.origTc || '');
+
+    // Check whether an opposite direction exists (hides ⇄ cleanly on circular / one-way routes like KMB 5D)
+    const { data: hasReverseDir } = useQuery<boolean>({
+        queryKey: ['bus-has-reverse', route.mode, route.route, route.bound ?? '', route.gmbRegion ?? '', route.gmbRouteId ?? ''],
+        queryFn: async () => {
+            if (route.isCircular) return false;
+            if (/\(circular\)|循環/i.test(`${route.destEn ?? ''} ${route.destTc ?? ''}`)) return false;
+            if (route.mode === 'KMB') {
+                const allKmb = await loadKmbRoutes().catch(() => []);
+                const otherBound: 'O' | 'I' = (route.bound ?? 'O') === 'O' ? 'I' : 'O';
+                return allKmb.some((r) => r.route === route.route && r.bound === otherBound);
+            }
+            if (route.mode === 'BUS') {
+                return getMtrBusDirections(route.route).length > 1;
+            }
+            if (route.mode === 'NLB') {
+                const allNlb = await loadNlbRoutes().catch(() => []);
+                return allNlb.filter((r) => r.routeNo === route.route).length > 1;
+            }
+            return true;
+        },
+        staleTime: Infinity,
+    });
+    const canReverse = !route.isCircular && hasReverseDir !== false;
     const hasCoords = Boolean(stops?.some((s) => typeof s.lat === 'number' && typeof s.lng === 'number'));
     const canShowMap = hasCoords || (route.mode === 'GMB' && Boolean(stops && stops.length > 0));
 
@@ -847,8 +877,10 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                 {/* Row 2: Operator/Joint badge + compact action toolbar */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: op.color }}>
-                            {isTC ? op.labelTc : op.labelEn}
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: route.isJointKmbCtb ? 'var(--badge-ctb-text)' : op.color }}>
+                            {route.isJointKmbCtb
+                                ? (isTC ? '九巴 · 城巴' : 'KMB · CTB')
+                                : (isTC ? op.labelTc : op.labelEn)}
                         </span>
                         {route.isJointKmbCtb && (
                             <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '5px', background: 'rgba(234,179,8,0.16)', color: 'var(--badge-ctb-text)', border: '1px solid rgba(234,179,8,0.35)', whiteSpace: 'nowrap' }}>
@@ -890,7 +922,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                 {isLocatingStop ? <Loader2 size={16} className="spin" /> : <LocateFixed size={16} />}
                             </button>
                         )}
-                        {!route.isCircular && (
+                        {canReverse && (
                             <button
                                 type="button"
                                 aria-label={isTC ? '切換往返方向' : 'Reverse direction'}
@@ -957,8 +989,13 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                 activeStopId={expandedStopId}
                                 nearestStopId={nearestInfo?.stopId}
                                 userLocation={userCoords ?? lastNearbyCoords}
+                                expanded={mapExpanded}
+                                onToggleExpand={() => setMapExpanded((v) => !v)}
                                 onSelectStop={handleMapStopSelect}
-                                onClose={() => setShowMap(false)}
+                                onClose={() => {
+                                    setShowMap(false);
+                                    setMapExpanded(false);
+                                }}
                             />
                         </Suspense>
                     )}
@@ -1105,6 +1142,8 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                     stopId={allRoutesStop.id}
                     stopNameEn={allRoutesStop.nameEn}
                     stopNameTc={allRoutesStop.nameTc}
+                    stopLat={allRoutesStop.lat}
+                    stopLng={allRoutesStop.lng}
                     onClose={() => setAllRoutesStop(null)}
                 />
             )}

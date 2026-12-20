@@ -23,6 +23,8 @@ interface RouteMapProps {
     activeStopId?: string | null;
     nearestStopId?: string | null;
     userLocation?: { lat: number; lng: number } | null;
+    expanded?: boolean;
+    onToggleExpand?: () => void;
     onSelectStop: (stopId: string) => void;
     onClose?: () => void;
 }
@@ -39,6 +41,8 @@ export default function RouteMap({
     activeStopId,
     nearestStopId,
     userLocation,
+    expanded: controlledExpanded,
+    onToggleExpand,
     onSelectStop,
     onClose,
 }: RouteMapProps) {
@@ -50,7 +54,12 @@ export default function RouteMap({
     const overlayGroupRef = useRef<L.LayerGroup | null>(null);
     const markersRef = useRef<Map<string, L.CircleMarker>>(new Map());
     const boundsRef = useRef<L.LatLngBounds | null>(null);
-    const [expanded, setExpanded] = useState(false);
+    const [internalExpanded, setInternalExpanded] = useState(false);
+    const expanded = controlledExpanded ?? internalExpanded;
+    const handleToggleExpand = () => {
+        if (onToggleExpand) onToggleExpand();
+        else setInternalExpanded((v) => !v);
+    };
 
     const validStops = stops.filter(
         (s): s is RouteMapStop & { lat: number; lng: number } =>
@@ -337,7 +346,7 @@ export default function RouteMap({
                     type="button"
                     aria-label={expanded ? (isTC ? '縮小地圖' : 'Compact map') : (isTC ? '放大地圖' : 'Expand map')}
                     title={expanded ? (isTC ? '縮小地圖' : 'Compact map') : (isTC ? '放大地圖' : 'Expand map')}
-                    onClick={() => setExpanded((v) => !v)}
+                    onClick={handleToggleExpand}
                     style={ctrlBtnStyle}
                 >
                     {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}

@@ -104,7 +104,14 @@ export default function RecentStrip() {
                                     flexShrink: 0,
                                 }}
                             />
-                            <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span
+                                style={{
+                                    fontWeight: 700,
+                                    flexShrink: item.kind === 'busRoute' ? 0 : 1,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
                                 {primary}
                             </span>
                             {secondary && item.kind === 'busRoute' && (

@@ -140,14 +140,15 @@ function buildBusDirectionGroups(baseGroups: TransportGroup[]): BusDisplayGroup[
 }
 
 export default function StationList({ currentTab }: { currentTab: string }) {
-    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, favoriteStations, favoriteGroups, autoCommuteGroup, toggleFavorite } = useAppStore();
-    const [favGroupFilter, setFavGroupFilter] = useState<FavGroup>(() => {
+    const { language, activeModeFilter, setModeFilter, searchQuery, setSearchQuery, selectedStation, setSelectedStation, setSelectedBusRoute, returnAnchorGroupKey, setReturnAnchorGroupKey, favoriteStations, favoriteGroups, autoCommuteGroup, favGroupFilter: storedFavGroupFilter, setFavGroupFilter, toggleFavorite } = useAppStore();
+    const favGroupFilter: FavGroup = useMemo(() => {
+        if (storedFavGroupFilter) return storedFavGroupFilter;
         if (!autoCommuteGroup) return 'ALL';
         const suggested = getAutoCommuteGroup();
         if (suggested === 'ALL') return 'ALL';
         const hasTagged = favoriteStations.some((s) => favoriteGroups?.[getStationFavoriteKey(s)] === suggested);
         return hasTagged ? suggested : 'ALL';
-    });
+    }, [storedFavGroupFilter, autoCommuteGroup, favoriteStations, favoriteGroups]);
     const effectiveMode: 'ALL' | 'BUS_ALL' | TransportMode =
         currentTab === 'TRANSIT'
             ? activeModeFilter

@@ -1,12 +1,10 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { LocateFixed, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import { useAppStore, type NearbyRadiusKm } from '../store/useAppStore';
 import { getCurrentPosition, findNearestStations } from '../utils/geolocation';
 import { findNearbyBusRoutes, type NearbyBusRouteItem } from '../services/nearbyBusRoutes';
 import NearbyStations from './NearbyStations';
 import NearbyBusRoutes from './NearbyBusRoutes';
-
-type NearbyFilter = 'ALL' | 'MTR' | 'LRT' | 'BUS';
 
 export default function NearbyView() {
     const {
@@ -15,6 +13,8 @@ export default function NearbyView() {
         nearbyBusRoutes,
         lastNearbyCoords,
         nearbyRadiusKm,
+        nearbyModeFilter: modeFilter,
+        setNearbyModeFilter: setModeFilter,
         setNearbyRadiusKm,
         isLocating,
         locationError,
@@ -25,7 +25,6 @@ export default function NearbyView() {
         setLocationError,
     } = useAppStore();
     const isTC = language === 'TC';
-    const [modeFilter, setModeFilter] = useState<NearbyFilter>('ALL');
 
     const locate = useCallback(async (overrideRadius?: NearbyRadiusKm) => {
         if (isLocating) return;
@@ -72,6 +71,15 @@ export default function NearbyView() {
 
     const showRail = modeFilter === 'ALL' || modeFilter === 'MTR' || modeFilter === 'LRT';
     const showBus = modeFilter === 'ALL' || modeFilter === 'BUS';
+
+    const visibleCount =
+        (modeFilter === 'ALL'
+            ? totalCount
+            : modeFilter === 'MTR'
+                ? (nearbyStations?.MTR?.length ?? 0)
+                : modeFilter === 'LRT'
+                    ? (nearbyStations?.LRT?.length ?? 0)
+                    : nearbyBusRoutes.length);
 
     return (
         <div className="tab-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
@@ -232,11 +240,11 @@ export default function NearbyView() {
                 />
             )}
 
-            {nearbyStations && totalCount === 0 && (
+            {nearbyStations && visibleCount === 0 && (
                 <div
                     className="glass-card"
                     style={{
-                        padding: '2.5rem 1.5rem',
+                        padding: '2.2rem 1.5rem',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
@@ -247,10 +255,18 @@ export default function NearbyView() {
                 >
                     <MapPin size={26} style={{ opacity: 0.7 }} />
                     <p style={{ margin: 0, fontWeight: 600, color: 'var(--text-color)' }}>
-                        {isTC ? '附近 3 公里內沒有車站' : 'No stops within 3 km'}
+                        {modeFilter === 'LRT'
+                            ? (isTC ? '附近沒有輕鐵站' : 'No Light Rail stops nearby')
+                            : modeFilter === 'MTR'
+                                ? (isTC ? '附近沒有港鐵站' : 'No MTR stations nearby')
+                                : modeFilter === 'BUS'
+                                    ? (isTC ? `附近 ${nearbyRadiusKm < 1 ? `${Math.round(nearbyRadiusKm * 1000)} 米` : `${nearbyRadiusKm} 公里`}內沒有巴士路線` : `No bus routes within ${nearbyRadiusKm < 1 ? `${Math.round(nearbyRadiusKm * 1000)}m` : `${nearbyRadiusKm}km`}`)
+                                    : (isTC ? '附近 3 公里內沒有車站' : 'No stops within 3 km')}
                     </p>
                     <p style={{ margin: 0, fontSize: '0.82rem' }}>
-                        {isTC ? '請移動位置後按重新定位再試。' : 'Try moving closer or tapping refresh to check again.'}
+                        {modeFilter === 'BUS' && nearbyRadiusKm < 1
+                            ? (isTC ? '可嘗試擴大上方的搜尋範圍，或切換至「全部」。' : 'Try widening the radius above or switching to All.')
+                            : (isTC ? '可切換其他交通模式或按重新定位再試。' : 'Try switching transport mode or tapping refresh.')}
                     </p>
                 </div>
             )}

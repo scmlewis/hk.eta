@@ -5,7 +5,7 @@ import { OPERATORS } from '../constants/operators';
 import HkEtaIcon from './icons/HkEtaIcon';
 
 export default function Header() {
-    const { language, setLanguage, currentTab, activeModeFilter, setSearchQuery, searchQuery, isKeypadOpen, setIsKeypadOpen, selectedStation, setSelectedStation, selectedBusRoute, setSelectedBusRoute } = useAppStore();
+    const { language, setLanguage, currentTab, activeModeFilter, setSearchQuery, searchQuery, isKeypadOpen, setIsKeypadOpen, selectedStation, setSelectedStation, selectedBusRoute, previousBusRoute, setSelectedBusRoute, popBusRoute } = useAppStore();
     const headerRef = useRef<HTMLElement | null>(null);
     const isTC = language === 'TC';
     const isDetailView = Boolean(selectedStation || selectedBusRoute);
@@ -82,6 +82,7 @@ export default function Header() {
                             aria-label={isTC ? '返回' : 'Back'}
                             onClick={() => {
                                 if (selectedStation) setSelectedStation(null);
+                                else if (previousBusRoute) popBusRoute();
                                 else if (selectedBusRoute) setSelectedBusRoute(null);
                             }}
                             style={{ background: 'var(--surface-card)', border: '1px solid var(--border-color)', padding: '0.45rem 0.8rem 0.45rem 0.6rem', borderRadius: '13px', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-color)', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600 }}

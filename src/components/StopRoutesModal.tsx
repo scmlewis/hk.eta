@@ -4,6 +4,7 @@ import { useAppStore } from '../store/useAppStore';
 import { findRoutesAtStop, type StopRouteEntry } from '../services/nearbyBusRoutes';
 import { fetchKmbStopEta } from '../services/kmbApi';
 import { fetchCtbEta } from '../services/ctbApi';
+import { fetchCtbCounterpartEta, mergeChronologicalEtas } from '../services/jointBusEta';
 import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
@@ -16,6 +17,8 @@ interface StopRoutesModalProps {
     stopId: string;
     stopNameEn: string;
     stopNameTc: string;
+    stopLat?: number;
+    stopLng?: number;
     onClose: () => void;
 }
 
@@ -24,9 +27,11 @@ export default function StopRoutesModal({
     stopId,
     stopNameEn,
     stopNameTc,
+    stopLat,
+    stopLng,
     onClose,
 }: StopRoutesModalProps) {
-    const { language, etaFormat, setSelectedBusRoute } = useAppStore();
+    const { language, etaFormat, pushBusRoute } = useAppStore();
     const isTC = language === 'TC';
     const stopTitle = isTC ? stopNameTc : formatEnglishTransitName(stopNameEn);
 
@@ -41,12 +46,25 @@ export default function StopRoutesModal({
         queryFn: async () => {
             const map: Record<string, ETA[]> = {};
             if (mode === 'KMB') {
-                const res = await fetchKmbStopEta(stopId, language);
+                const jointRoutes = (routes ?? []).filter((r) => r.isJointKmbCtb);
+                const [res, jointCtbResults] = await Promise.all([
+                    fetchKmbStopEta(stopId, language),
+                    Promise.all(
+                        jointRoutes.map(async (r) => ({
+                            route: r.route.toUpperCase(),
+                            etas: await fetchCtbCounterpartEta(r.route, r.bound ?? 'O', stopLat, stopLng, language),
+                        }))
+                    ),
+                ]);
                 for (const eta of res.etas) {
                     if (!eta.routeNo) continue;
                     const key = eta.routeNo.toUpperCase();
                     if (!map[key]) map[key] = [];
                     map[key].push(eta);
+                }
+                for (const { route, etas } of jointCtbResults) {
+                    if (etas.length === 0) continue;
+                    map[route] = mergeChronologicalEtas(map[route] ?? [], etas);
                 }
                 return map;
             }
@@ -194,7 +212,7 @@ export default function StopRoutesModal({
                                     type="button"
                                     className="station-row"
                                     onClick={() => {
-                                        setSelectedBusRoute({
+                                        pushBusRoute({
                                             mode: r.mode,
                                             route: r.route,
                                             bound: r.bound,
