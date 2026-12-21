@@ -218,7 +218,9 @@ export default function RouteMap({
             });
 
             const label = isTC ? stop.nameTc : formatEnglishTransitName(stop.nameEn);
-            marker.bindTooltip(`${stop.seq}. ${label}`, {
+            const tooltipEl = document.createElement('span');
+            tooltipEl.textContent = `${stop.seq}. ${label}`;
+            marker.bindTooltip(tooltipEl, {
                 direction: 'top',
                 offset: [0, -8],
                 className: 'hk-map-tooltip',

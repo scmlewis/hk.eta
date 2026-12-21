@@ -162,15 +162,17 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = FETCH_TIMEOUT_MS
     }
 }
 
-function escapeSqlLiteral(val: string): string {
-    return val.replace(/'/g, "''");
+function sanitizeRouteCode(val: string): string | null {
+    const normalized = val.trim().toUpperCase();
+    return /^[A-Z0-9-]+$/.test(normalized) ? normalized : null;
 }
 
 async function fetchCsdiFranchisedBusGeometry(
     route: ActiveBusRoute,
     stops: RouteStopCoord[]
 ): Promise<RoutePolylineSegments | null> {
-    const safeRoute = escapeSqlLiteral(route.route.trim().toUpperCase());
+    const safeRoute = sanitizeRouteCode(route.route);
+    if (!safeRoute) return null;
     const params = new URLSearchParams({
         where: `ROUTE_NAMEE='${safeRoute}'`,
         outFields: 'ROUTE_ID,ROUTE_SEQ,COMPANY_CODE,ROUTE_NAMEE,ST_STOP_NAMEE,ED_STOP_NAMEE',
@@ -189,10 +191,19 @@ async function fetchCsdiGmbGeometry(
     route: ActiveBusRoute,
     stops: RouteStopCoord[]
 ): Promise<RoutePolylineSegments | null> {
-    const where =
-        typeof route.gmbRouteId === 'number' && typeof route.gmbRouteSeq === 'number'
-            ? `ROUTE_ID=${route.gmbRouteId} AND ROUTE_SEQ=${route.gmbRouteSeq}`
-            : `ROUTE_NAME='${escapeSqlLiteral(route.route.trim().toUpperCase())}'`;
+    let where: string;
+    if (
+        typeof route.gmbRouteId === 'number' &&
+        Number.isInteger(route.gmbRouteId) &&
+        typeof route.gmbRouteSeq === 'number' &&
+        Number.isInteger(route.gmbRouteSeq)
+    ) {
+        where = `ROUTE_ID=${route.gmbRouteId} AND ROUTE_SEQ=${route.gmbRouteSeq}`;
+    } else {
+        const safeRoute = sanitizeRouteCode(route.route);
+        if (!safeRoute) return null;
+        where = `ROUTE_NAME='${safeRoute}'`;
+    }
 
     const params = new URLSearchParams({
         where,

@@ -365,22 +365,61 @@ export const useAppStore = create<AppState>()(
                 return { favoriteGroups: nextGroups };
             }),
             importUserData: (data) => set((state) => {
+                const VALID_MODES = new Set(['MTR', 'LRT', 'BUS', 'KMB', 'CTB', 'GMB', 'NLB']);
+                const VALID_GROUPS = new Set<Exclude<FavGroup, 'ALL'>>(['MORNING', 'HOME']);
+                const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+                const MAX_FAVORITES = 200;
                 const seen = new Set(state.favoriteStations.map(getStationFavoriteKey));
                 const mergedFavs = [...state.favoriteStations];
                 if (Array.isArray(data.favoriteStations)) {
-                    for (const s of data.favoriteStations) {
-                        if (!s || typeof s !== 'object' || !s.id || !s.mode) continue;
-                        const k = getStationFavoriteKey(s);
+                    for (const raw of data.favoriteStations) {
+                        if (mergedFavs.length >= MAX_FAVORITES) break;
+                        if (!raw || typeof raw !== 'object') continue;
+                        const s = raw as Station;
+                        if (
+                            typeof s.id !== 'string' ||
+                            !s.id.trim() ||
+                            s.id.length > 64 ||
+                            typeof s.mode !== 'string' ||
+                            !VALID_MODES.has(s.mode) ||
+                            typeof s.name !== 'string' ||
+                            s.name.length > 160
+                        ) {
+                            continue;
+                        }
+                        const sanitized: Station = {
+                            id: s.id.trim(),
+                            name: s.name.trim(),
+                            mode: s.mode,
+                            ...(typeof s.nameTc === 'string' ? { nameTc: s.nameTc.slice(0, 160) } : {}),
+                            ...(typeof s.line === 'string' ? { line: s.line.slice(0, 32) } : {}),
+                            ...(s.bound === 'O' || s.bound === 'I' ? { bound: s.bound } : {}),
+                            ...(typeof s.serviceType === 'string' ? { serviceType: s.serviceType.slice(0, 16) } : {}),
+                            ...(typeof s.destEn === 'string' ? { destEn: s.destEn.slice(0, 160) } : {}),
+                            ...(typeof s.destTc === 'string' ? { destTc: s.destTc.slice(0, 160) } : {}),
+                            ...(typeof s.gmbRouteId === 'number' && Number.isInteger(s.gmbRouteId) ? { gmbRouteId: s.gmbRouteId } : {}),
+                            ...(typeof s.gmbRouteSeq === 'number' && Number.isInteger(s.gmbRouteSeq) ? { gmbRouteSeq: s.gmbRouteSeq } : {}),
+                            ...(typeof s.gmbStopSeq === 'number' && Number.isInteger(s.gmbStopSeq) ? { gmbStopSeq: s.gmbStopSeq } : {}),
+                            ...(typeof s.nlbRouteId === 'string' ? { nlbRouteId: s.nlbRouteId.slice(0, 32) } : {}),
+                            ...(typeof s.lat === 'number' && Number.isFinite(s.lat) ? { lat: s.lat } : {}),
+                            ...(typeof s.lng === 'number' && Number.isFinite(s.lng) ? { lng: s.lng } : {}),
+                        };
+                        const k = getStationFavoriteKey(sanitized);
                         if (!seen.has(k)) {
                             seen.add(k);
-                            mergedFavs.push(s);
+                            mergedFavs.push(sanitized);
                         }
                     }
                 }
-                const mergedGroups = {
-                    ...state.favoriteGroups,
-                    ...(data.favoriteGroups && typeof data.favoriteGroups === 'object' ? data.favoriteGroups : {}),
-                };
+                const mergedGroups: Record<string, Exclude<FavGroup, 'ALL'>> = { ...state.favoriteGroups };
+                if (data.favoriteGroups && typeof data.favoriteGroups === 'object' && !Array.isArray(data.favoriteGroups)) {
+                    for (const [k, v] of Object.entries(data.favoriteGroups)) {
+                        if (FORBIDDEN_KEYS.has(k) || k.length > 160) continue;
+                        if (VALID_GROUPS.has(v)) {
+                            mergedGroups[k] = v;
+                        }
+                    }
+                }
                 return { favoriteStations: mergedFavs, favoriteGroups: mergedGroups };
             }),
             addRecentItem: (item) => set((state) => {

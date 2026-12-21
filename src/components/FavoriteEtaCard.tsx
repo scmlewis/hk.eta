@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Home, Star, Sun } from 'lucide-react';
 import { useAppStore, getStationFavoriteKey } from '../store/useAppStore';
@@ -34,6 +35,25 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
         const next = !currentGroup ? 'MORNING' : currentGroup === 'MORNING' ? 'HOME' : null;
         setFavoriteGroup?.(station, next);
     };
+
+    const cardRef = useRef<HTMLDivElement | null>(null);
+    const [isVisible, setIsVisible] = useState(
+        () => typeof IntersectionObserver === 'undefined'
+    );
+
+    useEffect(() => {
+        if (typeof IntersectionObserver === 'undefined') return;
+        const el = cardRef.current;
+        if (!el) return;
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                setIsVisible(entry.isIntersecting);
+            },
+            { rootMargin: '120px 0px' }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
 
     const { data: previewEtas, isLoading } = useQuery<ETA[]>({
         queryKey: [
@@ -89,7 +109,9 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
             }
             return [];
         },
-        refetchInterval: QUERY_CONFIG.REFETCH_INTERVAL,
+        enabled: isVisible,
+        refetchInterval: isVisible ? QUERY_CONFIG.REFETCH_INTERVAL : false,
+        refetchIntervalInBackground: false,
         staleTime: QUERY_CONFIG.STALE_TIME,
         retry: 1,
     });
@@ -99,6 +121,7 @@ export default function FavoriteEtaCard({ station, onSelect, onToggleFavorite }:
 
     return (
         <div
+            ref={cardRef}
             className="station-row"
             style={{
                 width: '100%',

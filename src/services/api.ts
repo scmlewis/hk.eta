@@ -305,7 +305,7 @@ export function normalizeBus(data: RawBusResponse, lang: 'EN' | 'TC' = 'EN'): (E
 // Fetchers
 export const fetchMTR = async (line: string, station: string) => {
     const normalizedStation = LEGACY_MTR_STATION_ALIASES[station] || station;
-    const url = `${API_ENDPOINTS.MTR}?line=${line}&sta=${normalizedStation}`;
+    const url = `${API_ENDPOINTS.MTR}?line=${encodeURIComponent(line)}&sta=${encodeURIComponent(normalizedStation)}`;
     try {
         const response = await fetchWithTimeout(url);
         if (!response.ok) {
@@ -321,7 +321,7 @@ export const fetchMTR = async (line: string, station: string) => {
 };
 
 export const fetchLRT = async (stationId: string, lang: 'EN' | 'TC' = 'EN') => {
-    const url = `${API_ENDPOINTS.LRT}?station_id=${stationId}`;
+    const url = `${API_ENDPOINTS.LRT}?station_id=${encodeURIComponent(stationId)}`;
     try {
         const response = await fetchWithTimeout(url);
         if (!response.ok) {

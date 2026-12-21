@@ -166,20 +166,28 @@ export default function About() {
     const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        const MAX_BACKUP_BYTES = 512 * 1024;
+        if (file.size > MAX_BACKUP_BYTES) {
+            setBackupStatus(isTC ? '匯入失敗：檔案過大（上限 512 KB）' : 'Import failed: file exceeds 512 KB limit');
+            e.target.value = '';
+            return;
+        }
         try {
             const text = await file.text();
             const parsed = JSON.parse(text);
-            if (!parsed || !Array.isArray(parsed.favoriteStations)) {
+            if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.favoriteStations)) {
                 throw new Error('Invalid backup format');
             }
+            const beforeCount = useAppStore.getState().favoriteStations.length;
             importUserData({
                 favoriteStations: parsed.favoriteStations,
                 favoriteGroups: parsed.favoriteGroups,
             });
+            const addedCount = useAppStore.getState().favoriteStations.length - beforeCount;
             setBackupStatus(
                 isTC
-                    ? `已匯入 ${parsed.favoriteStations.length} 個收藏`
-                    : `Imported ${parsed.favoriteStations.length} favorites`
+                    ? `已匯入 ${addedCount} 個新收藏`
+                    : `Imported ${addedCount} new favorites`
             );
         } catch {
             setBackupStatus(isTC ? '匯入失敗：檔案格式無效' : 'Import failed: invalid JSON file');
