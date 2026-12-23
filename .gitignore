@@ -44,11 +44,11 @@ coverage/
 *~
 
 # Generated/intermediate files
-bus.json
-bus_utf8.json
-lrt.json
-lrt_1.json
-lrt_3.json
+/bus.json
+/bus_utf8.json
+/lrt.json
+/lrt_1.json
+/lrt_3.json
 
 # Development/debugging scripts (temporary testing utilities)
 scripts/test-*.mjs

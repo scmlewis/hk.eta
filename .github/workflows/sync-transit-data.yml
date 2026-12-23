@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Sync HK transit catalog data (KMB, Citybus, GMB, NLB)
+      - name: Sync HK transit catalog & fare data (KMB, Citybus, GMB, NLB, Fares)
         run: npm run sync:all
 
       - name: Commit updated catalog if changed
@@ -33,5 +33,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data/
-          git commit -m "chore(data): sync HK transit catalogs (KMB, CTB, GMB, NLB)"
+          git commit -m "chore(data): sync HK transit catalogs & fares (KMB, CTB, GMB, NLB, MTR)"
           git push

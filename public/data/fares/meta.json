@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-12-21T14:46:09.079Z",
+  "tier": "adult_octopus",
+  "includesSectionalFares": true,
+  "counts": {
+    "mtrStations": 95,
+    "lrtStops": 68,
+    "kmbRoutes": 725,
+    "kmbSectional": 561,
+    "ctbRoutes": 373,
+    "ctbSectional": 324,
+    "nlbRoutes": 36,
+    "nlbSectional": 19,
+    "mtrBusRoutes": 27,
+    "gmbRoutes": 573,
+    "gmbSectional": 341
+  },
+  "sources": {
+    "MTR_STATIONS": "https://opendata.mtr.com.hk/data/mtr_lines_and_stations.csv",
+    "MTR_FARES": "https://opendata.mtr.com.hk/data/mtr_lines_fares.csv",
+    "LRT_FARES": "https://opendata.mtr.com.hk/data/light_rail_fares.csv",
+    "MTR_BUS_FARES": "https://opendata.mtr.com.hk/data/mtr_bus_fares.csv",
+    "ROUTE_BUS_XML": "https://static.data.gov.hk/td/routes-fares-xml/ROUTE_BUS.xml",
+    "ROUTE_GMB_XML": "https://static.data.gov.hk/td/routes-fares-xml/ROUTE_GMB.xml",
+    "FARE_BUS_XML": "https://static.data.gov.hk/td/routes-fares-xml/FARE_BUS.xml",
+    "FARE_GMB_XML": "https://static.data.gov.hk/td/routes-fares-xml/FARE_GMB.xml"
+  }
+}

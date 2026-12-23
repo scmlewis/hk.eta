@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Clock, Layers, Loader2, LocateFixed, Map as MapIcon, Pin, RotateCw, Share2, Star } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Clock, Layers, Loader2, LocateFixed, Map as MapIcon, Pin, RotateCw, Share2, Star, Ticket } from 'lucide-react';
 import { useAppStore, getStationFavoriteKey, type ActiveBusRoute } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import { QUERY_CONFIG } from '../constants/config';
@@ -9,6 +9,7 @@ import { fetchKmbEta } from '../services/kmbApi';
 import { fetchCtbRouteStops, fetchCtbEta } from '../services/ctbApi';
 import { fetchGmbRouteVariants, fetchGmbRouteStops, fetchGmbEta, fetchGmbStopCoords } from '../services/gmbApi';
 import { fetchNlbRouteStops, fetchNlbEta, loadNlbRoutes } from '../services/nlbApi';
+import { loadBusFares, lookupBusFare, resolveStopFare, formatFare } from '../services/fares';
 import { fetchBus } from '../services/api';
 import { normalizeStopId } from '../services/busStops';
 import { getMtrBusDirections } from '../services/mtrBusRoute';
@@ -31,6 +32,7 @@ interface NormalizedBusStop {
     nameTc: string;
     lat?: number;
     lng?: number;
+    fare?: string;
 }
 
 function formatDist(km: number): string {
@@ -605,7 +607,7 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
             }
             if (route.mode === 'NLB' && route.nlbRouteId) {
                 const list = await fetchNlbRouteStops(route.nlbRouteId);
-                return list.map((s, i) => ({ id: s.stopId, seq: i + 1, nameEn: s.nameEn, nameTc: s.nameTc, lat: s.lat, lng: s.lng }));
+                return list.map((s, i) => ({ id: s.stopId, seq: i + 1, nameEn: s.nameEn, nameTc: s.nameTc, lat: s.lat, lng: s.lng, fare: s.fare }));
             }
             return [];
         },
@@ -795,6 +797,24 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
     const hasCoords = Boolean(stops?.some((s) => typeof s.lat === 'number' && typeof s.lng === 'number'));
     const canShowMap = hasCoords || (route.mode === 'GMB' && Boolean(stops && stops.length > 0));
 
+    const { data: busFaresCatalog } = useQuery({
+        queryKey: ['fares', 'bus'],
+        queryFn: loadBusFares,
+        staleTime: Infinity,
+    });
+    const fareRouteSeq: '1' | '2' =
+        route.mode === 'GMB'
+            ? (route.gmbRouteSeq === 2 ? '2' : '1')
+            : (route.bound === 'I' ? '2' : '1');
+    const routeFareValue = useMemo(
+        () => lookupBusFare(busFaresCatalog, route.mode, route.route, route.gmbRegion),
+        [busFaresCatalog, route.mode, route.route, route.gmbRegion]
+    );
+    const routeFareLabel = useMemo(
+        () => formatFare(routeFareValue, fareRouteSeq),
+        [routeFareValue, fareRouteSeq]
+    );
+
     // Check if the route is already known to be out of walking reach (> 1.5 km) of the user's GPS position
     const knownCoords = userCoords ?? lastNearbyCoords;
     const knownRouteReach = useMemo(() => {
@@ -896,6 +916,28 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                         {route.isJointKmbCtb && (
                             <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '5px', background: 'rgba(234,179,8,0.16)', color: 'var(--badge-ctb-text)', border: '1px solid rgba(234,179,8,0.35)', whiteSpace: 'nowrap' }}>
                                 {isTC ? '聯營 · 合併班次' : 'Joint · Merged ETAs'}
+                            </span>
+                        )}
+                        {routeFareLabel && (
+                            <span
+                                title={isTC ? '成人八達通車費範圍（點擊車站查看分段車費）' : 'Adult Octopus fare range (tap a stop for boarding fare)'}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.25rem',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 700,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    padding: '2px 7px',
+                                    borderRadius: '5px',
+                                    background: 'rgba(16,185,129,0.12)',
+                                    color: '#10b981',
+                                    border: '1px solid rgba(16,185,129,0.28)',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                <Ticket size={11} />
+                                <span>{routeFareLabel}</span>
                             </span>
                         )}
                     </div>
@@ -1080,6 +1122,15 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                         const station = toStation(stop);
                         const favKey = getStationFavoriteKey(station);
                         const isFav = favoriteStations.some((s) => getStationFavoriteKey(s) === favKey);
+                        const stopFareLabel = stop.fare
+                            ? formatFare(stop.fare)
+                            : formatFare(resolveStopFare(routeFareValue, stop.seq, fareRouteSeq));
+                        const prevStopFareLabel = idx > 0
+                            ? (stops[idx - 1].fare
+                                ? formatFare(stops[idx - 1].fare)
+                                : formatFare(resolveStopFare(routeFareValue, stops[idx - 1].seq, fareRouteSeq)))
+                            : null;
+                        const isNewSection = idx > 0 && Boolean(stopFareLabel && prevStopFareLabel && stopFareLabel !== prevStopFareLabel);
 
                         return (
                             <div
@@ -1142,6 +1193,25 @@ export default function BusRouteView({ route }: { route: ActiveBusRoute }) {
                                                 </span>
                                             )}
                                         </div>
+
+                                        {stopFareLabel && (
+                                            <span
+                                                title={isTC ? '此站上車車費' : 'Boarding fare from this stop'}
+                                                style={{
+                                                    fontSize: '0.72rem',
+                                                    fontWeight: isNewSection ? 800 : 700,
+                                                    fontVariantNumeric: 'tabular-nums',
+                                                    color: isNewSection ? '#10b981' : 'var(--text-muted)',
+                                                    padding: isNewSection ? '1px 6px' : undefined,
+                                                    borderRadius: isNewSection ? '999px' : undefined,
+                                                    background: isNewSection ? 'rgba(16,185,129,0.12)' : undefined,
+                                                    border: isNewSection ? '1px solid rgba(16,185,129,0.28)' : undefined,
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                {stopFareLabel}
+                                            </span>
+                                        )}
 
                                         {isExpanded ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
                                     </button>

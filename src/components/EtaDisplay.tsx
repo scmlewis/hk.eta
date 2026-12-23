@@ -15,6 +15,7 @@ import { normalizeStopId } from '../services/busStops';
 import { QUERY_CONFIG } from '../constants/config';
 import { Search } from 'lucide-react';
 import EtaSkeleton from './Skeleton';
+import RailFareBar from './RailFareBar';
 import { getContrastTextColor } from '../utils/contrast';
 
 // Type for API responses based on transport mode
@@ -561,6 +562,10 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
                     {/* refresh button removed here; station-level refresh exists in header */}
                 </div>
             </div>
+
+            {(effectiveTab === 'MTR' || effectiveTab === 'LRT') && stationId && (
+                <RailFareBar mode={effectiveTab} fromStationId={stationId} lang={lang} />
+            )}
 
             {renderContent()}
         </div>

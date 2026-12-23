@@ -14,7 +14,8 @@
     "sync:ctb": "node scripts/sync-ctb-data.mjs",
     "sync:gmb": "node scripts/sync-gmb-data.mjs",
     "sync:nlb": "node scripts/sync-nlb-data.mjs",
-    "sync:all": "node scripts/sync-kmb-data.mjs && node scripts/sync-ctb-data.mjs && node scripts/sync-gmb-data.mjs && node scripts/sync-nlb-data.mjs",
+    "sync:fares": "node scripts/sync-fares-data.mjs",
+    "sync:all": "node scripts/sync-kmb-data.mjs && node scripts/sync-ctb-data.mjs && node scripts/sync-gmb-data.mjs && node scripts/sync-nlb-data.mjs && node scripts/sync-fares-data.mjs",
     "gen:brand": "node scripts/generate-brand-assets.mjs",
     "preview": "vite preview"
   },
