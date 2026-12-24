@@ -1,41 +1,24 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Ticket } from 'lucide-react';
-import { loadMtrFares, loadLrtFares, lookupMtrFare, lookupLrtFare, formatFare } from '../services/fares';
-import { MTR_LINE_GROUPS, LRT_GROUPS } from '../constants/transportData';
+import {
+    loadMtrFares,
+    loadLrtFares,
+    lookupMtrFare,
+    lookupLrtFare,
+    formatFare,
+    getRailDestinationGroups,
+} from '../services/fares';
 import type { TransportMode } from '../types/eta';
 
 interface RailFareBarProps {
     mode: TransportMode;
     fromStationId: string;
+    line?: string;
     lang: 'en' | 'tc';
 }
 
-function getRailDestinations(mode: 'MTR' | 'LRT', lang: 'en' | 'tc') {
-    const groups = mode === 'MTR' ? MTR_LINE_GROUPS : LRT_GROUPS;
-    const seen = new Set<string>();
-    const items: { id: string; label: string }[] = [];
-
-    for (const g of groups) {
-        for (const s of g.stations) {
-            const id = String(s.id).trim();
-            if (!id || seen.has(id)) continue;
-            seen.add(id);
-            const label =
-                typeof s.name === 'string'
-                    ? s.name
-                    : lang === 'tc'
-                        ? (s.name.tc || s.name.en)
-                        : (s.name.en || s.name.tc);
-            items.push({ id, label });
-        }
-    }
-
-    items.sort((a, b) => a.label.localeCompare(b.label, lang === 'tc' ? 'zh-Hant' : 'en'));
-    return items;
-}
-
-export default function RailFareBar({ mode, fromStationId, lang }: RailFareBarProps) {
+export default function RailFareBar({ mode, fromStationId, line, lang }: RailFareBarProps) {
     const isRail = mode === 'MTR' || mode === 'LRT';
     const [destId, setDestId] = useState<string>('');
     const isTC = lang === 'tc';
@@ -54,10 +37,10 @@ export default function RailFareBar({ mode, fromStationId, lang }: RailFareBarPr
         staleTime: Infinity,
     });
 
-    const options = useMemo(() => {
+    const groups = useMemo(() => {
         if (!isRail) return [];
-        return getRailDestinations(mode, lang);
-    }, [isRail, mode, lang]);
+        return getRailDestinationGroups(mode, lang, fromStationId, line);
+    }, [isRail, mode, lang, fromStationId, line]);
 
     const fareValue = useMemo(() => {
         if (!destId) return undefined;
@@ -66,7 +49,7 @@ export default function RailFareBar({ mode, fromStationId, lang }: RailFareBarPr
         return undefined;
     }, [mode, mtrCatalog, lrtCatalog, fromStationId, destId]);
 
-    if (!isRail || options.length === 0) return null;
+    if (!isRail || groups.length === 0) return null;
 
     const formattedFare = formatFare(fareValue);
 
@@ -104,10 +87,14 @@ export default function RailFareBar({ mode, fromStationId, lang }: RailFareBarPr
                 }}
             >
                 <option value="">{isTC ? '選擇目的地查詢車費…' : 'Check fare to…'}</option>
-                {options.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                    </option>
+                {groups.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                        {group.options.map((opt) => (
+                            <option key={`${group.label}-${opt.id}`} value={opt.id}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </optgroup>
                 ))}
             </select>
 

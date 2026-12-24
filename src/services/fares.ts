@@ -1,5 +1,6 @@
 import type { TransportMode } from '../types/eta';
 import type { GmbRegion } from './gmbApi';
+import { MTR_LINE_GROUPS, LRT_GROUPS, type TransportGroup } from '../constants/transportData';
 
 /** Compact boarding-stage segment: [fromStopSeq (1-based), adultOctopusFareHKD]. */
 export type FareSegment = [number, number];
@@ -244,6 +245,77 @@ export function formatFare(fare: FareValue | string | undefined | null, routeSeq
     }
     if (!Number.isFinite(range) || range < 0) return null;
     return `$${range.toFixed(1)}`;
+}
+
+export interface RailDestinationGroup {
+    label: string;
+    options: { id: string; label: string }[];
+}
+
+function resolveGroupLabel(group: TransportGroup, lang: 'en' | 'tc'): string {
+    if (typeof group.groupName === 'string') return group.groupName;
+    return lang === 'tc'
+        ? (group.groupName.tc || group.groupName.en)
+        : (group.groupName.en || group.groupName.tc);
+}
+
+/**
+ * Returns destinations grouped by line/route in actual station-sequence order,
+ * with the current line (matching `activeLine` or containing `fromStationId`)
+ * prioritized at the top and the origin station itself omitted.
+ */
+export function getRailDestinationGroups(
+    mode: 'MTR' | 'LRT',
+    lang: 'en' | 'tc',
+    fromStationId?: string,
+    activeLine?: string
+): RailDestinationGroup[] {
+    const groups = mode === 'MTR' ? MTR_LINE_GROUPS : LRT_GROUPS;
+    const origin = fromStationId ? String(fromStationId).trim().toUpperCase() : '';
+    const lineKey = activeLine ? activeLine.trim().toUpperCase() : '';
+
+    const mapped = groups
+        .map((g) => {
+            const seenInGroup = new Set<string>();
+            const options: { id: string; label: string }[] = [];
+            let matchesActiveLine = false;
+            let containsOrigin = false;
+
+            for (const s of g.stations) {
+                const id = String(s.id).trim();
+                const upperId = id.toUpperCase();
+                if (!id) continue;
+                if (upperId === origin) containsOrigin = true;
+                if (lineKey && s.line && s.line.toUpperCase() === lineKey) {
+                    matchesActiveLine = true;
+                }
+                if (upperId === origin || seenInGroup.has(upperId)) continue;
+                seenInGroup.add(upperId);
+                const label =
+                    typeof s.name === 'string'
+                        ? s.name
+                        : lang === 'tc'
+                            ? (s.name.tc || s.name.en)
+                            : (s.name.en || s.name.tc);
+                options.push({ id, label });
+            }
+
+            if (lineKey && typeof g.groupName === 'string' && g.groupName.toUpperCase() === lineKey) {
+                matchesActiveLine = true;
+            }
+
+            return {
+                label: resolveGroupLabel(g, lang),
+                options,
+                priority: matchesActiveLine ? 0 : containsOrigin ? 1 : 2,
+            };
+        })
+        .filter((g) => g.options.length > 0);
+
+    // Stable sort: current line first, then other lines through the origin, then the rest in official order
+    mapped.sort((a, b) => a.priority - b.priority);
+
+    return mapped.map(({ label, options }) => ({ label, options }));
 }
 
 export function resetFaresCache(): void {

@@ -564,7 +564,7 @@ export default function EtaDisplay({ stationId, stationName, line, mode, interch
             </div>
 
             {(effectiveTab === 'MTR' || effectiveTab === 'LRT') && stationId && (
-                <RailFareBar mode={effectiveTab} fromStationId={stationId} lang={lang} />
+                <RailFareBar mode={effectiveTab} fromStationId={stationId} line={effectiveLine} lang={lang} />
             )}
 
             {renderContent()}
