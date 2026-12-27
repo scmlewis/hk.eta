@@ -177,8 +177,8 @@ export default function PinnedEtaBar() {
                 position: 'sticky',
                 top: 'var(--app-header-height, 56px)',
                 zIndex: 450,
-                padding: '0.4rem 0.75rem 0.2rem',
-                background: 'var(--bg-color)',
+                padding: '0.45rem 0.85rem 0.25rem',
+                background: 'transparent',
             }}
         >
             <div
@@ -187,13 +187,13 @@ export default function PinnedEtaBar() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '0.5rem',
-                    padding: minimized ? '0.32rem 0.65rem' : '0.48rem 0.7rem',
-                    borderRadius: '12px',
+                    padding: minimized ? '0.35rem 0.7rem' : '0.5rem 0.78rem',
+                    borderRadius: '16px',
                     background: 'var(--nav-bg)',
-                    backdropFilter: 'blur(14px)',
-                    WebkitBackdropFilter: 'blur(14px)',
-                    border: `1.5px solid ${accent}`,
-                    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.28)',
+                    backdropFilter: 'blur(22px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+                    border: `1px solid var(--border-color)`,
+                    boxShadow: `0 8px 24px rgba(0, 0, 0, 0.24), var(--glass-specular), inset 3px 0 0 ${accent}`,
                 }}
             >
                 <button

@@ -115,35 +115,13 @@ export default function StopRoutesModal({
             aria-modal="true"
             aria-label={isTC ? `${stopTitle} 途經路線` : `All routes at ${stopTitle}`}
             onClick={onClose}
-            style={{
-                position: 'fixed',
-                inset: 0,
-                background: 'rgba(0, 0, 0, 0.6)',
-                backdropFilter: 'blur(4px)',
-                WebkitBackdropFilter: 'blur(4px)',
-                zIndex: 1200,
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                padding: '0.75rem',
-            }}
+            className="ios-sheet-backdrop"
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="spring-in"
-                style={{
-                    width: '100%',
-                    maxWidth: '460px',
-                    maxHeight: '78vh',
-                    background: 'var(--bg-color)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '18px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    overflow: 'hidden',
-                    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
-                }}
+                className="ios-sheet"
             >
+                <div className="bottom-sheet-handle" aria-hidden="true" />
                 {/* Header */}
                 <div
                     style={{
@@ -151,17 +129,16 @@ export default function StopRoutesModal({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '0.6rem',
-                        padding: '0.85rem 1rem',
-                        borderBottom: '1px solid var(--border-color)',
-                        background: 'var(--surface-card)',
+                        padding: '0.6rem 1rem 0.85rem',
+                        borderBottom: '1px solid var(--border-subtle)',
                     }}
                 >
                     <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary-color)', textTransform: 'uppercase' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary-color)', letterSpacing: '0.02em' }}>
                             <Bus size={13} />
                             <span>{isTC ? '此站所有路線' : 'All Routes at This Stop'}</span>
                         </div>
-                        <div style={{ fontSize: '0.98rem', fontWeight: 800, color: 'var(--text-color)', marginTop: '0.1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-color)', letterSpacing: '-0.02em', marginTop: '0.12rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {stopTitle}
                         </div>
                     </div>
@@ -170,9 +147,9 @@ export default function StopRoutesModal({
                         aria-label={isTC ? '關閉' : 'Close'}
                         onClick={onClose}
                         className="refresh-btn"
-                        style={{ width: '34px', height: '34px', flexShrink: 0 }}
+                        style={{ width: '32px', height: '32px', flexShrink: 0 }}
                     >
-                        <X size={16} />
+                        <X size={15} />
                     </button>
                 </div>
 

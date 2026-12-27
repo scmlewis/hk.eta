@@ -50,16 +50,16 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
 
     return (
         <div className="glass-card" style={{ padding: '0', overflow: 'hidden', marginBottom: '0.9rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.85rem 1rem', borderBottom: '1px solid var(--border-color)', background: 'var(--drawer-bg)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.8rem 1rem', borderBottom: '1px solid var(--border-subtle)', background: 'var(--drawer-bg)' }}>
                 {headerPlatformNo ? (
                     <PlatformBadge platform={headerPlatformNo} color={trackColor} />
                 ) : (
-                    <div aria-hidden="true" style={{ width: '5px', height: '22px', borderRadius: '4px', background: trackColor, flexShrink: 0 }}></div>
+                    <div aria-hidden="true" style={{ width: '4px', height: '20px', borderRadius: '999px', background: trackColor, flexShrink: 0 }}></div>
                 )}
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: 'var(--text-color)' }}>{title}</h3>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, letterSpacing: '-0.015em', margin: 0, color: 'var(--text-color)' }}>{title}</h3>
             </div>
 
-            <div style={{ padding: '0.45rem 1rem 0.65rem' }}>
+            <div style={{ padding: '0.4rem 1rem 0.65rem' }}>
                 {(() => {
                     const firstId = etas[0]?.id ?? '';
                     const isKmbTable = firstId.startsWith('kmb-');
@@ -83,7 +83,7 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
 
                     return (
                         <>
-                            <div style={{ display: 'grid', gridTemplateColumns: gridLayout, gap: '0.75rem', padding: '0.45rem 0', color: 'var(--text-muted)', fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em', borderBottom: '1px solid var(--border-subtle)' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: gridLayout, gap: '0.75rem', padding: '0.42rem 0', color: 'var(--text-muted)', fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.02em', borderBottom: '1px solid var(--border-subtle)' }}>
                                 <div>{!isBusTable && etas[0]?.routeNo ? t.line : t.arrival}</div>
                                 <div>{isBusTable ? t.status : t.destination}</div>
                                 <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{rightColLabel}</div>
@@ -131,12 +131,12 @@ export default function EtaTable({ title, etas, trackColor = 'var(--primary-colo
                                             display: 'grid',
                                             gridTemplateColumns: gridLayout,
                                             gap: '0.75rem',
-                                            padding: isFirst ? '0.85rem 0.65rem' : '0.72rem 0',
-                                            margin: isFirst ? '0.45rem -0.5rem' : '0',
+                                            padding: isFirst ? '0.85rem 0.72rem' : '0.72rem 0',
+                                            margin: isFirst ? '0.48rem -0.5rem' : '0',
                                             alignItems: 'center',
                                             borderBottom: isFirst ? 'none' : '1px solid var(--border-subtle)',
                                             background: isFirst ? 'var(--highlight-row-bg)' : 'transparent',
-                                            borderRadius: isFirst ? '12px' : '0',
+                                            borderRadius: isFirst ? '14px' : '0',
                                             border: isFirst ? '1px solid var(--highlight-row-border)' : 'none',
                                             boxShadow: isFirst ? 'var(--highlight-row-shadow)' : 'none'
                                         }}

@@ -73,21 +73,22 @@ export default function Header() {
     const placeholder = getSearchPlaceholder();
 
     return (
-        <header ref={headerRef} className="app-header" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+        <header ref={headerRef} className="app-header" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     {isDetailView ? (
                         <button
                             type="button"
+                            className="ios-pill-btn"
                             aria-label={isTC ? '返回' : 'Back'}
                             onClick={() => {
                                 if (selectedStation) setSelectedStation(null);
                                 else if (previousBusRoute) popBusRoute();
                                 else if (selectedBusRoute) setSelectedBusRoute(null);
                             }}
-                            style={{ background: 'var(--surface-card)', border: '1px solid var(--border-color)', padding: '0.45rem 0.8rem 0.45rem 0.6rem', borderRadius: '13px', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-color)', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600 }}
+                            style={{ padding: '0.42rem 0.85rem 0.42rem 0.55rem', gap: '0.25rem', fontSize: '0.92rem', fontWeight: 600, minHeight: '36px' }}
                         >
-                            <ChevronLeft size={20} />
+                            <ChevronLeft size={19} />
                             <span>{isTC ? '返回' : 'Back'}</span>
                         </button>
                     ) : (
@@ -95,21 +96,22 @@ export default function Header() {
                     )}
                     {!isDetailView && (
                         <>
-                            <span style={{ height: '1rem', width: '1px', background: 'var(--border-color)' }}></span>
-                            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                            <span style={{ height: '0.95rem', width: '1px', background: 'var(--border-color)' }}></span>
+                            <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 600, letterSpacing: '-0.01em' }}>
                                 {getHeaderSubtitle()}
                             </span>
-                            <span className="live-dot" aria-label={isTC ? '即時數據' : 'Live data'} title={isTC ? '即時數據' : 'Live data'} style={{ marginLeft: '0.35rem' }} />
+                            <span className="live-dot" aria-label={isTC ? '即時數據' : 'Live data'} title={isTC ? '即時數據' : 'Live data'} style={{ marginLeft: '0.25rem' }} />
                         </>
                     )}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                     <button
                         type="button"
+                        className="ios-pill-btn"
                         aria-label={isTC ? 'Switch to English' : '切換到繁體中文'}
                         onClick={() => setLanguage(language === 'EN' ? 'TC' : 'EN')}
-                        style={{ background: 'var(--surface-card)', border: '1px solid var(--border-color)', borderRadius: '12px', height: '38px', minWidth: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-color)', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
+                        style={{ height: '36px', minWidth: '36px', padding: '0 0.65rem', fontWeight: 700, fontSize: '0.82rem' }}
                     >
                         {isTC ? '繁' : 'EN'}
                     </button>
@@ -118,44 +120,43 @@ export default function Header() {
 
             {!isDetailView && currentTab === 'TRANSIT' && (
                 <>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', width: '100%' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', width: '100%' }}>
                         <div style={{ position: 'relative', flex: 1 }}>
-                            <Search size={15} aria-hidden="true" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+                            <Search size={15} aria-hidden="true" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
                             <input
                                 type="text"
+                                className="ios-search-input"
                                 aria-label={placeholder}
                                 placeholder={placeholder}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                style={{ width: '100%', padding: searchQuery ? '0.45rem 2.2rem 0.45rem 2.22rem' : '0.45rem 0.75rem 0.45rem 2.22rem', borderRadius: '12px', border: '1px solid var(--border-color)', background: 'var(--surface-card)', color: 'var(--text-color)', fontSize: '0.9rem' }}
+                                style={{ padding: searchQuery ? '0.5rem 2.2rem 0.5rem 2.25rem' : '0.5rem 0.85rem 0.5rem 2.25rem' }}
                             />
                             {searchQuery && (
                                 <button
                                     type="button"
                                     aria-label={isTC ? '清除搜尋' : 'Clear search'}
                                     onClick={() => setSearchQuery('')}
-                                    style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: '50%' }}
+                                    style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'var(--border-color)', border: 'none', color: 'var(--text-color)', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: '50%' }}
                                 >
-                                    <X size={15} />
+                                    <X size={12} />
                                 </button>
                             )}
                         </div>
                         {supportsKeypad && (
                             <button
                                 type="button"
+                                className="ios-pill-btn"
                                 aria-label={isTC ? '開啟路線數字鍵盤' : 'Toggle route keypad'}
                                 aria-pressed={isKeypadOpen}
                                 onClick={() => setIsKeypadOpen(!isKeypadOpen)}
                                 style={{
-                                    height: '36px',
-                                    width: '36px',
-                                    borderRadius: '10px',
-                                    border: `1px solid ${isKeypadOpen ? 'var(--primary-color)' : 'var(--border-color)'}`,
-                                    background: isKeypadOpen ? 'rgba(59,130,246,0.2)' : 'var(--surface-card)',
+                                    height: '38px',
+                                    width: '38px',
+                                    borderRadius: '12px',
+                                    borderColor: isKeypadOpen ? 'var(--primary-color)' : 'var(--border-color)',
+                                    background: isKeypadOpen ? 'rgba(10, 132, 255, 0.18)' : 'var(--surface-card)',
                                     color: isKeypadOpen ? 'var(--primary-color)' : 'var(--text-muted)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
                                     flexShrink: 0,
                                 }}
                             >

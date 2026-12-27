@@ -113,21 +113,6 @@ export default function RouteKeypad() {
         setSearchQuery('');
     };
 
-    const digitKeyStyle: React.CSSProperties = {
-        height: '48px',
-        borderRadius: '11px',
-        background: 'var(--keypad-key-bg)',
-        border: '1px solid var(--border-color)',
-        color: 'var(--text-color)',
-        fontWeight: 700,
-        fontSize: '1.15rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        transition: 'opacity 0.12s, transform 0.08s',
-        userSelect: 'none',
-    };
-
     return (
         <div
             role="region"
@@ -141,18 +126,19 @@ export default function RouteKeypad() {
                 margin: '0 auto',
                 maxWidth: '520px',
                 zIndex: 1000,
-                padding: '0.55rem 0.7rem calc(0.75rem + env(safe-area-inset-bottom))',
-                borderRadius: '18px 18px 0 0',
-                background: 'var(--nav-bg)',
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
+                padding: '0.45rem 0.75rem calc(0.8rem + env(safe-area-inset-bottom))',
+                borderRadius: '24px 24px 0 0',
+                background: 'var(--sheet-bg)',
+                backdropFilter: 'blur(26px) saturate(190%)',
+                WebkitBackdropFilter: 'blur(26px) saturate(190%)',
                 borderTop: '1px solid var(--border-color)',
-                boxShadow: '0 -8px 32px rgba(0, 0, 0, 0.35)',
+                boxShadow: '0 -12px 36px rgba(0, 0, 0, 0.36), var(--glass-specular)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.5rem',
             }}
         >
+            <div className="bottom-sheet-handle" aria-hidden="true" style={{ margin: '0 auto 0.1rem' }} />
             {/* Native-style top utility strip */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0 0.15rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
@@ -225,17 +211,17 @@ export default function RouteKeypad() {
             {/* Spacious 3x4 Numeric Pad (Left) + Wide 2-Column Valid Letter Pad (Right) */}
             <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: '0.5rem' }}>
                 {/* Digits 1-9, C, 0, Backspace */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.38rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem' }}>
                     {DIGITS.map((d) => {
                         const enabled = isDigitEnabled(d);
                         return (
                             <button
                                 key={d}
                                 type="button"
+                                className="keypad-key"
                                 disabled={!enabled}
                                 onClick={() => append(d)}
                                 style={{
-                                    ...digitKeyStyle,
                                     opacity: enabled ? 1 : 0.22,
                                     cursor: enabled ? 'pointer' : 'not-allowed',
                                 }}
@@ -246,11 +232,11 @@ export default function RouteKeypad() {
                     })}
                     <button
                         type="button"
+                        className="keypad-key"
                         aria-label={isTC ? '清除' : 'Clear'}
                         disabled={!searchQuery}
                         onClick={clear}
                         style={{
-                            ...digitKeyStyle,
                             color: 'var(--badge-kmb-text)',
                             fontSize: '0.92rem',
                             opacity: searchQuery ? 1 : 0.3,
@@ -260,10 +246,10 @@ export default function RouteKeypad() {
                     </button>
                     <button
                         type="button"
+                        className="keypad-key"
                         disabled={!isDigitEnabled('0')}
                         onClick={() => append('0')}
                         style={{
-                            ...digitKeyStyle,
                             opacity: isDigitEnabled('0') ? 1 : 0.22,
                             cursor: isDigitEnabled('0') ? 'pointer' : 'not-allowed',
                         }}
@@ -272,11 +258,11 @@ export default function RouteKeypad() {
                     </button>
                     <button
                         type="button"
+                        className="keypad-key"
                         aria-label={isTC ? '刪除' : 'Backspace'}
                         disabled={!searchQuery}
                         onClick={backspace}
                         style={{
-                            ...digitKeyStyle,
                             color: 'var(--text-muted)',
                             opacity: searchQuery ? 1 : 0.3,
                         }}
@@ -291,7 +277,7 @@ export default function RouteKeypad() {
                         style={{
                             display: 'grid',
                             gridTemplateColumns: 'repeat(2, 1fr)',
-                            gap: '0.38rem',
+                            gap: '0.4rem',
                             alignContent: 'start',
                             maxHeight: '210px',
                             overflowY: 'auto',
@@ -304,15 +290,8 @@ export default function RouteKeypad() {
                                 <button
                                     key={letter}
                                     type="button"
+                                    className="keypad-key keypad-key-letter"
                                     onClick={() => append(letter)}
-                                    style={{
-                                        ...digitKeyStyle,
-                                        height: '48px',
-                                        fontSize: '1rem',
-                                        background: 'rgba(59, 130, 246, 0.14)',
-                                        borderColor: 'rgba(59, 130, 246, 0.35)',
-                                        color: 'var(--primary-color)',
-                                    }}
                                 >
                                     {letter}
                                 </button>
