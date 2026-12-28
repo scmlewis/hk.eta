@@ -8,6 +8,7 @@ import NearbyView from './components/NearbyView';
 import About from './components/About';
 import RouteKeypad from './components/RouteKeypad';
 import PinnedEtaBar from './components/PinnedEtaBar';
+import WeatherAlertBanner from './components/WeatherAlertBanner';
 import SEO from './components/SEO';
 import { TAB_SEO } from './config/seo';
 import { useAppStore } from './store/useAppStore';
@@ -129,6 +130,7 @@ function App() {
     <HelmetProvider>
       <SEO title={tabSeo[langKey].title.replace(/ \| HK\.ETA$/, '')} description={tabSeo[langKey].description} />
       <Header />
+      <WeatherAlertBanner />
       <PinnedEtaBar />
       <main className="content" style={showKeypad ? { paddingBottom: '18.5rem' } : undefined}>
         {renderContent()}

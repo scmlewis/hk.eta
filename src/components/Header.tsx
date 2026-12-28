@@ -3,6 +3,7 @@ import { Search, ChevronLeft, X, Grid3X3 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { OPERATORS } from '../constants/operators';
 import HkEtaIcon from './icons/HkEtaIcon';
+import WeatherPill from './WeatherPill';
 
 export default function Header() {
     const { language, setLanguage, currentTab, activeModeFilter, setSearchQuery, searchQuery, isKeypadOpen, setIsKeypadOpen, selectedStation, setSelectedStation, selectedBusRoute, previousBusRoute, setSelectedBusRoute, popBusRoute } = useAppStore();
@@ -106,6 +107,7 @@ export default function Header() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <WeatherPill />
                     <button
                         type="button"
                         className="ios-pill-btn"

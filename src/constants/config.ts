@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
     CTB: 'https://rt.data.gov.hk/v2/transport/citybus',
     GMB: 'https://data.etagmb.gov.hk',
     NLB: 'https://rt.data.gov.hk/v2/transport/nlb',
+    HKO: 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php',
 } as const;
 
 // ── React Query polling configuration ────────────────────────────────────────
