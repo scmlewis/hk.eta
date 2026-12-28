@@ -16,7 +16,7 @@ import {
     Wind,
     X,
 } from 'lucide-react';
-import type { HkoWarningSignal, HkoWeatherData, WeatherIconKind, WeatherSeverity } from '../services/hkoWeather';
+import { getSeverityColors, type HkoWarningSignal, type HkoWeatherData, type WeatherIconKind } from '../services/hkoWeather';
 
 export function WeatherConditionIcon({
     kind,
@@ -53,28 +53,6 @@ export function WeatherConditionIcon({
         default:
             return <Cloud {...props} />;
     }
-}
-
-export function getSeverityColors(severity: WeatherSeverity): { bg: string; text: string; border: string } {
-    if (severity === 'severe') {
-        return {
-            bg: 'var(--error-bg)',
-            text: 'var(--error-text)',
-            border: 'rgba(255, 69, 58, 0.35)',
-        };
-    }
-    if (severity === 'high') {
-        return {
-            bg: 'var(--warning-bg)',
-            text: 'var(--warning-text)',
-            border: 'rgba(255, 159, 10, 0.35)',
-        };
-    }
-    return {
-        bg: 'var(--highlight-row-bg)',
-        text: 'var(--primary-color)',
-        border: 'var(--highlight-row-border)',
-    };
 }
 
 function formatHkoTime(iso: string | null | undefined, isTC: boolean): string | null {

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { useHkoWeather } from '../hooks/useHkoWeather';
-import WeatherSheet, { WeatherConditionIcon, getSeverityColors } from './WeatherSheet';
+import { getSeverityColors } from '../services/hkoWeather';
+import WeatherSheet, { WeatherConditionIcon } from './WeatherSheet';
 
 export default function WeatherPill() {
     const language = useAppStore((s) => s.language);

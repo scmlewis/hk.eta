@@ -412,3 +412,25 @@ export function getBannerSignal(warnings: HkoWarningSignal[]): HkoWarningSignal 
         ) ?? null
     );
 }
+
+export function getSeverityColors(severity: WeatherSeverity): { bg: string; text: string; border: string } {
+    if (severity === 'severe') {
+        return {
+            bg: 'var(--error-bg)',
+            text: 'var(--error-text)',
+            border: 'rgba(255, 69, 58, 0.35)',
+        };
+    }
+    if (severity === 'high') {
+        return {
+            bg: 'var(--warning-bg)',
+            text: 'var(--warning-text)',
+            border: 'rgba(255, 159, 10, 0.35)',
+        };
+    }
+    return {
+        bg: 'var(--highlight-row-bg)',
+        text: 'var(--primary-color)',
+        border: 'var(--highlight-row-border)',
+    };
+}

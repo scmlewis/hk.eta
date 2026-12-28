@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useHkoWeather } from '../hooks/useHkoWeather';
-import { getBannerSignal } from '../services/hkoWeather';
-import WeatherSheet, { getSeverityColors } from './WeatherSheet';
+import { getBannerSignal, getSeverityColors } from '../services/hkoWeather';
+import WeatherSheet from './WeatherSheet';
 
 export default function WeatherAlertBanner() {
     const language = useAppStore((s) => s.language);
