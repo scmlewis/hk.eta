@@ -10,6 +10,7 @@ import { resetCtbCatalogCache } from '../services/ctbApi';
 import { resetGmbCatalogCache } from '../services/gmbApi';
 import { resetNlbCatalogCache } from '../services/nlbApi';
 import { resetNearbyBusIndex } from '../services/nearbyBusRoutes';
+import { reloadBusFares, resetFaresCache } from '../services/fares';
 import type { EtaFormat, FontSize, KeypadLayout, ThemeMode } from '../store/useAppStore';
 
 interface CatalogSummary {
@@ -33,13 +34,14 @@ async function fetchCatalogSummary(forceReload = false): Promise<CatalogSummary>
             return null;
         }
     };
-    const [kmb, ctb, gmb, nlb] = await Promise.all([
+    const [kmb, ctb, gmb, nlb, fares] = await Promise.all([
         load('kmb/meta.json'),
         load('ctb/meta.json'),
         load('gmb/meta.json'),
         load('nlb/meta.json'),
+        load('fares/meta.json'),
     ]);
-    const timestamps = [kmb?.generatedAt, ctb?.generatedAt, gmb?.generatedAt, nlb?.generatedAt]
+    const timestamps = [kmb?.generatedAt, ctb?.generatedAt, gmb?.generatedAt, nlb?.generatedAt, fares?.generatedAt]
         .filter((t): t is string => typeof t === 'string')
         .sort();
     return {
@@ -122,7 +124,12 @@ export default function About() {
             resetGmbCatalogCache();
             resetNlbCatalogCache();
             resetNearbyBusIndex();
-            await queryClient.invalidateQueries({ queryKey: ['catalog'] });
+            resetFaresCache();
+            await reloadBusFares().catch(() => null);
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['catalog'] }),
+                queryClient.invalidateQueries({ queryKey: ['fares'] }),
+            ]);
             const fresh = await fetchCatalogSummary(true);
             setCatalogSummary(fresh);
             setDataRefreshMsg(isTC ? '已清除快取並更新最新路線資料' : 'Catalog cache cleared & refreshed');

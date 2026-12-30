@@ -62,6 +62,22 @@ export function loadBusFares(): Promise<BusFaresCatalog> {
     return busPromise;
 }
 
+export function reloadBusFares(): Promise<BusFaresCatalog> {
+    cachedBus = null;
+    busPromise = fetch(fareDataUrl('bus.json'), { cache: 'reload' })
+        .then(async (res) => {
+            if (!res.ok) throw new Error(`Failed to load bus fares: HTTP ${res.status}`);
+            const data = (await res.json()) as BusFaresCatalog;
+            cachedBus = data;
+            return data;
+        })
+        .catch((err) => {
+            busPromise = null;
+            throw err;
+        });
+    return busPromise;
+}
+
 export function loadMtrFares(): Promise<MatrixFaresCatalog> {
     if (cachedMtr) return Promise.resolve(cachedMtr);
     if (!mtrPromise) {
