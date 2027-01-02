@@ -33,6 +33,7 @@ export default function Header() {
     }, [isDetailView, currentTab]);
 
     const getHeaderSubtitle = (): string => {
+        if (currentTab === 'PLAN') return isTC ? '行程規劃' : 'Plan';
         if (currentTab === 'NEARBY') return isTC ? '附近' : 'Nearby';
         if (currentTab === 'FAV') return isTC ? '收藏' : 'Fav';
         if (currentTab === 'SETTINGS') return isTC ? '設定' : 'Settings';

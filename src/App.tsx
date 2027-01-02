@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import Header from './components/Header';
 import BottomNav from './components/Tabs';
@@ -14,6 +14,8 @@ import { TAB_SEO } from './config/seo';
 import { useAppStore } from './store/useAppStore';
 import { buildDeepLinkQuery, resolveDeepLink } from './utils/deepLink';
 import './App.css';
+
+const PlannerView = lazy(() => import('./components/PlannerView'));
 
 const FONT_SIZE_MAP: Record<string, string> = {
   small: '14px',
@@ -118,6 +120,19 @@ function App() {
     if (selectedBusRoute) return <BusRouteView route={selectedBusRoute} />;
     if (currentTab === 'SETTINGS') return <About />;
     if (currentTab === 'NEARBY') return <NearbyView />;
+    if (currentTab === 'PLAN') {
+      return (
+        <Suspense
+          fallback={
+            <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+              {language === 'TC' ? '正在載入行程規劃...' : 'Loading planner...'}
+            </div>
+          }
+        >
+          <PlannerView />
+        </Suspense>
+      );
+    }
 
     return (
       <StationPicker currentTab={currentTab} />

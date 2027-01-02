@@ -1,4 +1,4 @@
-import { Compass, MapPin, Star } from 'lucide-react';
+import { Compass, MapPin, Route, Star } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { TabId } from '../store/useAppStore';
 import type { IconComp } from '../types/ui';
@@ -10,6 +10,7 @@ export default function Tabs() {
 
     const tabs: { id: TabId; label: string; icon: IconComp; color: string }[] = [
         { id: 'TRANSIT', label: isTC ? '路線' : 'Routes', icon: Compass, color: 'var(--primary-color)' },
+        { id: 'PLAN', label: isTC ? '規劃' : 'Plan', icon: Route, color: '#30d158' },
         { id: 'NEARBY', label: isTC ? '附近' : 'Nearby', icon: MapPin, color: '#38bdf8' },
         { id: 'FAV', label: isTC ? '收藏' : 'Fav', icon: Star, color: '#ff9f0a' },
         { id: 'SETTINGS', label: isTC ? '更多' : 'More', icon: AboutIcon, color: 'var(--text-color)' },
