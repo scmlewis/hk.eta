@@ -3,8 +3,10 @@ import { persist } from 'zustand/middleware';
 import type { Station, TransportMode } from '../types/eta';
 import type { NearbyStationGroups } from '../utils/geolocation';
 import type { NearbyBusRouteItem } from '../services/nearbyBusRoutes';
+import type { PlannerPlace } from '../services/plannerPlaces';
+import type { PlannerSortMode } from '../services/plannerCore';
 
-export type TabId = 'TRANSIT' | 'NEARBY' | 'FAV' | 'SETTINGS';
+export type TabId = 'TRANSIT' | 'PLAN' | 'NEARBY' | 'FAV' | 'SETTINGS';
 
 export type ModeFilter = 'ALL' | 'BUS_ALL' | TransportMode;
 
@@ -153,6 +155,9 @@ interface AppState {
     favGroupFilter: FavGroup | null;
     nearbyModeFilter: NearbyModeFilter;
     nearbyShowOffHours: boolean;
+    plannerOrigin: PlannerPlace | null;
+    plannerDestination: PlannerPlace | null;
+    plannerSort: PlannerSortMode;
     nearbyStations: NearbyStationGroups | null;
     nearbyBusRoutes: NearbyBusRouteItem[];
     lastNearbyCoords: { lat: number; lng: number } | null;
@@ -176,6 +181,10 @@ interface AppState {
     setFavGroupFilter: (group: FavGroup | null) => void;
     setNearbyModeFilter: (filter: NearbyModeFilter) => void;
     setNearbyShowOffHours: (show: boolean) => void;
+    setPlannerOrigin: (place: PlannerPlace | null) => void;
+    setPlannerDestination: (place: PlannerPlace | null) => void;
+    swapPlannerPlaces: () => void;
+    setPlannerSort: (sort: PlannerSortMode) => void;
     setPinnedStop: (station: Station | null) => void;
     setReturnAnchorGroupKey: (groupKey: string | null) => void;
     toggleFavorite: (station: Station) => void;
@@ -231,6 +240,9 @@ export const useAppStore = create<AppState>()(
             favGroupFilter: null,
             nearbyModeFilter: 'ALL',
             nearbyShowOffHours: false,
+            plannerOrigin: null,
+            plannerDestination: null,
+            plannerSort: 'fastest',
             nearbyStations: null,
             nearbyBusRoutes: [],
             lastNearbyCoords: null,
@@ -340,6 +352,13 @@ export const useAppStore = create<AppState>()(
             setFavGroupFilter: (favGroupFilter) => set({ favGroupFilter }),
             setNearbyModeFilter: (nearbyModeFilter) => set({ nearbyModeFilter }),
             setNearbyShowOffHours: (nearbyShowOffHours) => set({ nearbyShowOffHours }),
+            setPlannerOrigin: (plannerOrigin) => set({ plannerOrigin }),
+            setPlannerDestination: (plannerDestination) => set({ plannerDestination }),
+            swapPlannerPlaces: () => set((state) => ({
+                plannerOrigin: state.plannerDestination,
+                plannerDestination: state.plannerOrigin,
+            })),
+            setPlannerSort: (plannerSort) => set({ plannerSort }),
             setReturnAnchorGroupKey: (groupKey) => set({ returnAnchorGroupKey: groupKey }),
             toggleFavorite: (station) => set((state) => {
                 const targetKey = getStationFavoriteKey(station);

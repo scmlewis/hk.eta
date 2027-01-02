@@ -25,6 +25,16 @@ export const TAB_SEO: Record<string, { en: { title: string; description: string 
       description: '瀏覽及搜尋香港港鐵、輕鐵、巴士（九巴、城巴、嶼巴、港鐵巴士）及專線小巴實時到站時間。',
     },
   },
+  PLAN: {
+    en: {
+      title: 'Journey Planner — Direct KMB, Citybus & MTR Routes | HK.ETA',
+      description: 'Plan direct Hong Kong journeys across KMB, Citybus, MTR, and walking with live arrival times and Adult Octopus fares.',
+    },
+    tc: {
+      title: '行程規劃 — 九巴、城巴直達及港鐵路線 | HK.ETA',
+      description: '規劃香港九巴、城巴直達路線、港鐵及步行行程，即時查看班次及成人八達通車費。',
+    },
+  },
   NEARBY: {
     en: {
       title: 'Nearby Transit Routes & Stops | HK.ETA',
