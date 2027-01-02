@@ -10,6 +10,11 @@ import {
     applyLiveEtaToOption,
     sortPlannerOptions,
     planDirectJourneys,
+    isHongKongNightHours,
+    isNightRouteCode,
+    isAirportRouteCode,
+    isPeakSuffixRouteCode,
+    isAirportRelatedPlace,
     type PlannerCatalogData,
 } from './plannerCore';
 import { findMtrJourney, selectMtrLegEtas } from './plannerMtr';
@@ -281,23 +286,79 @@ describe('plannerMtr — graph, interchanges & ETA direction matching', () => {
     });
 });
 
+describe('plannerCore — Fix Round 1 regression tests (night/peak, airport, direct walk)', () => {
+    const DAYTIME_HKT = new Date('2027-01-02T06:00:00Z'); // 14:00 HKT
+    const NIGHTTIME_HKT = new Date('2027-01-02T18:00:00Z'); // 02:00 HKT
+
+    it('detects HKT night hours, night routes, airport routes, and peak suffixes accurately', () => {
+        expect(isHongKongNightHours(DAYTIME_HKT)).toBe(false);
+        expect(isHongKongNightHours(NIGHTTIME_HKT)).toBe(true);
+
+        expect(isNightRouteCode('N21')).toBe(true);
+        expect(isNightRouteCode('N21A')).toBe(true);
+        expect(isNightRouteCode('NA20')).toBe(true);
+        expect(isNightRouteCode('1A')).toBe(false);
+
+        expect(isAirportRouteCode('A22')).toBe(true);
+        expect(isAirportRouteCode('NA29')).toBe(true);
+        expect(isAirportRouteCode('11B')).toBe(false);
+
+        expect(isPeakSuffixRouteCode('234P')).toBe(true);
+        expect(isPeakSuffixRouteCode('271P')).toBe(true);
+        expect(isPeakSuffixRouteCode('8P')).toBe(false); // single-digit trunk route
+        expect(isPeakSuffixRouteCode('1A')).toBe(false);
+
+        expect(
+            isAirportRelatedPlace({
+                id: 'mtr:AIR',
+                kind: 'mtr',
+                nameEn: 'Airport Station',
+                nameTc: '機場站',
+                lat: 22.3155,
+                lng: 113.9356,
+                mtrCode: 'AIR',
+            })
+        ).toBe(true);
+        expect(
+            isAirportRelatedPlace({
+                id: 'mtr:NTK',
+                kind: 'mtr',
+                nameEn: 'Ngau Tau Kok Station',
+                nameTc: '牛頭角站',
+                lat: 22.3153,
+                lng: 114.219,
+                mtrCode: 'NTK',
+            })
+        ).toBe(false);
+    });
+});
+
 describe('plannerCore — acceptance scenarios against real public/data catalogs', () => {
     const catalog = loadRealCatalogFixture();
     const places = buildPlannerPlaceIndex(catalog.kmbStops, catalog.ctbStops);
+    const DAYTIME_HKT = new Date('2027-01-02T06:00:00Z'); // 14:00 HKT
+    const NIGHTTIME_HKT = new Date('2027-01-02T18:00:00Z'); // 02:00 HKT
 
-    it('Acceptance #1: Ngau Tau Kok Station -> Kai Tak Arena area yields sensible direct options & fares', () => {
+    it('Acceptance #1 + Defect 2: Ngau Tau Kok Station -> Kai Tak Arena has MTR & 11B and NO A* airport routes', () => {
         const ntk = searchPlannerPlaces(places, 'Ngau Tau Kok Station')[0];
         const kaiTak = searchPlannerPlaces(places, 'Kai Tak Arena')[0];
         expect(ntk?.mtrCode).toBe('NTK');
         expect(kaiTak).toBeDefined();
 
-        const result = planDirectJourneys(ntk, kaiTak, catalog);
+        const result = planDirectJourneys(ntk, kaiTak, catalog, 'fastest', DAYTIME_HKT);
         expect(result.status).toBe('ok');
         expect(result.options.length).toBeGreaterThan(0);
 
+        // Defect 2: No A* / A22 airport express bus on a short urban Kowloon trip
+        expect(result.options.some((o) => isAirportRouteCode(o.routeCode))).toBe(false);
+
+        // MTR and 11B remain present with accurate fares
+        const mtr = result.options.find((o) => o.kind === 'mtr');
+        const bus11b = result.options.find((o) => o.routeCode === '11B');
+        expect(mtr?.fareHkd).toBe(7.4);
+        expect(bus11b?.fareHkd).toBe(5.8);
+
         const transitOptions = result.options.filter((o) => o.kind !== 'walk');
-        expect(transitOptions.length).toBeGreaterThan(0);
-        // Every transit option carries walking legs, honest time range, and a valid Adult Octopus fare
         for (const opt of transitOptions) {
             expect(opt.walkToBoard.isEstimate).toBe(true);
             expect(opt.walkFromAlight?.isEstimate).toBe(true);
@@ -307,38 +368,62 @@ describe('plannerCore — acceptance scenarios against real public/data catalogs
         }
     });
 
+    it('Defect 2: journeys to/from Hong Kong International Airport still surface A* airport routes', () => {
+        const ntk = searchPlannerPlaces(places, 'Ngau Tau Kok Station')[0];
+        const airport = searchPlannerPlaces(places, 'Airport Station')[0];
+        expect(ntk?.mtrCode).toBe('NTK');
+        expect(airport?.mtrCode).toBe('AIR');
+
+        const result = planDirectJourneys(ntk, airport, catalog, 'fastest', DAYTIME_HKT);
+        expect(result.status).toBe('ok');
+        expect(result.options.some((o) => o.routeCode === 'A22')).toBe(true);
+    });
+
     it('Acceptance #2: Sai Wan Ho Station -> Ngau Tau Kok Station shows cross-harbour options & NO walk card', () => {
         const swh = searchPlannerPlaces(places, 'Sai Wan Ho Station')[0];
         const ntk = searchPlannerPlaces(places, 'Ngau Tau Kok Station')[0];
         expect(swh?.mtrCode).toBe('SWH');
         expect(ntk?.mtrCode).toBe('NTK');
 
-        const result = planDirectJourneys(swh, ntk, catalog);
+        const result = planDirectJourneys(swh, ntk, catalog, 'fastest', DAYTIME_HKT);
         expect(result.status).toBe('ok');
         expect(result.options.some((o) => o.kind === 'walk')).toBe(false);
         expect(result.options.some((o) => o.kind === 'mtr')).toBe(true);
         // Direct cross-harbour buses (e.g. 606) should be matched and deduplicated
         const busOptions = result.options.filter((o) => o.kind === 'bus');
         expect(busOptions.length).toBeGreaterThan(0);
+        expect(busOptions.some((b) => b.routeCode === '606')).toBe(true);
         const routeCodes = busOptions.map((b) => b.routeCode);
         expect(new Set(routeCodes).size).toBe(routeCodes.length);
     });
 
-    it('Acceptance #3: Jordan Station -> Tsim Sha Tsui Star Ferry shows Walk alongside bus options', () => {
+    it('Acceptance #3 + Defects 1 & 3: Jordan -> Star Ferry daytime static has no N* in top 3 and Walk in top half; night-time allows N21/N21A', () => {
         const jor = searchPlannerPlaces(places, 'Jordan Station')[0];
         const starFerry = searchPlannerPlaces(places, 'Tsim Sha Tsui Star Ferry')[0];
         expect(jor?.mtrCode).toBe('JOR');
         expect(starFerry).toBeDefined();
 
-        const result = planDirectJourneys(jor, starFerry, catalog);
-        expect(result.status).toBe('ok');
-        const walk = result.options.find((o) => o.kind === 'walk');
-        const buses = result.options.filter((o) => o.kind === 'bus');
-        expect(walk).toBeDefined();
-        expect(walk?.fareHkd).toBe(0);
-        expect(buses.length).toBeGreaterThan(0);
-        // Direct Nathan Road buses (like 1, 1A, 2, 6, 7) should appear
+        // Daytime static ranking (14:00 HKT)
+        const daytime = planDirectJourneys(jor, starFerry, catalog, 'fastest', DAYTIME_HKT);
+        expect(daytime.status).toBe('ok');
+
+        // Defect 1: top 3 during daytime contains NO overnight N* route
+        const top3 = daytime.options.slice(0, 3);
+        expect(top3.some((o) => isNightRouteCode(o.routeCode))).toBe(false);
+
+        // Defect 3: Direct walking ranks in the top half of results (competes fairly, not last)
+        const walkIdx = daytime.options.findIndex((o) => o.kind === 'walk');
+        expect(walkIdx).toBeGreaterThanOrEqual(0);
+        expect(walkIdx).toBeLessThan(Math.ceil(daytime.options.length / 2));
+        expect(daytime.options[walkIdx].fareHkd).toBe(0);
+
+        const buses = daytime.options.filter((o) => o.kind === 'bus');
         expect(buses.some((b) => ['1', '1A', '2', '6', '7'].includes(b.routeCode ?? ''))).toBe(true);
+
+        // Night-time static ranking (02:00 HKT): overnight routes N21 / N21A can surface near the top
+        const nighttime = planDirectJourneys(jor, starFerry, catalog, 'fastest', NIGHTTIME_HKT);
+        expect(nighttime.status).toBe('ok');
+        expect(nighttime.options.slice(0, 5).some((o) => o.routeCode === 'N21' || o.routeCode === 'N21A')).toBe(true);
     });
 
     it('Acceptance #4: Same origin/destination and out-of-coverage origin return honest empty states without crashing', () => {

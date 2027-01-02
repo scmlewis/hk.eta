@@ -84,8 +84,55 @@ export interface PlannerOption {
     totalMinHigh: number;
     /** Perceived-minutes ranking score using PLANNER_CONFIG weights. */
     perceivedScore: number;
-    /** True when route is a non-regular special variant (e.g. KMB serviceType !== '1'). */
+    /** True when route is a non-regular special variant (e.g. KMB serviceType !== '1' or peak *P/*S). */
     isSpecialVariant?: boolean;
+    /** True when route is an overnight N* / NA* service. */
+    isNightRoute?: boolean;
+    /** True when static planning occurred outside night service hours (06:00–22:59 HKT). */
+    plannedDuringDaytime?: boolean;
+}
+
+/** Returns the current hour (0–23) in Hong Kong Time (UTC+8). */
+export function getHongKongHour(now: Date = new Date()): number {
+    return (now.getUTCHours() + 8) % 24;
+}
+
+/** Returns true when `now` falls within HKT overnight service hours (23:00–05:59). */
+export function isHongKongNightHours(now: Date = new Date()): boolean {
+    const hour = getHongKongHour(now);
+    return hour >= PLANNER_CONFIG.NIGHT_SERVICE_START_HOUR || hour < PLANNER_CONFIG.NIGHT_SERVICE_END_HOUR;
+}
+
+/** True for Hong Kong overnight bus route codes (e.g. N21, N21A, N121, NA20). */
+export function isNightRouteCode(routeCode?: string): boolean {
+    if (!routeCode) return false;
+    return /^N(?:A)?\d/i.test(routeCode.trim());
+}
+
+/** True for Hong Kong franchised Airport Express bus routes (2-digit A10–A47X, NA10–NA52). */
+export function isAirportRouteCode(routeCode?: string): boolean {
+    if (!routeCode) return false;
+    return /^(?:A|NA)\d{2}/i.test(routeCode.trim());
+}
+
+/** True for likely peak-only 2–3 digit *P / *S bus route suffixes (e.g. 234P, 271P, 261S). */
+export function isPeakSuffixRouteCode(routeCode?: string): boolean {
+    if (!routeCode) return false;
+    return /^\d{2,3}[PS]$/i.test(routeCode.trim());
+}
+
+/** True when a place is Hong Kong International Airport / SkyCity / HZMB HK Port related. */
+export function isAirportRelatedPlace(place: PlannerPlace): boolean {
+    if (place.mtrCode === 'AIR' || place.mtrCode === 'AWE') return true;
+    const text = `${place.nameEn} ${place.nameTc}`;
+    if (/airport|hzmb|skycity|asiaworld|機場|港珠澳|博覽館/i.test(text)) return true;
+    const distToAirportKm = haversineDistanceKm(
+        place.lat,
+        place.lng,
+        PLANNER_CONFIG.AIRPORT_COORD_LAT,
+        PLANNER_CONFIG.AIRPORT_COORD_LNG
+    );
+    return distToAirportKm <= PLANNER_CONFIG.AIRPORT_ENDPOINT_RADIUS_KM;
 }
 
 export interface PlannerCatalogData {
@@ -276,7 +323,7 @@ export function computeTotalsAndScore(option: Omit<PlannerOption, 'totalMinLow' 
         return {
             totalMinLow: low,
             totalMinHigh: high,
-            perceivedScore: midWalk * PLANNER_CONFIG.WEIGHT_WALKING,
+            perceivedScore: midWalk * PLANNER_CONFIG.WEIGHT_DIRECT_WALK,
         };
     }
 
@@ -324,13 +371,22 @@ export function computeTotalsAndScore(option: Omit<PlannerOption, 'totalMinLow' 
     const midWait = (waitLow + waitHigh) / 2;
     const midRide = (rideLow + rideHigh) / 2;
     const interchangePenalty = (option.interchangeCodes?.length ?? 0) * PLANNER_CONFIG.WEIGHT_INTERCHANGE_MIN;
-    const specialPenalty = option.isSpecialVariant ? 3.5 : 0;
+    const isConfirmedLive = option.liveEta.status === 'live';
+    const nightDaytimePenalty =
+        option.isNightRoute && option.plannedDuringDaytime && !isConfirmedLive
+            ? PLANNER_CONFIG.NIGHT_ROUTE_DAYTIME_PENALTY_MIN
+            : 0;
+    const specialPenalty =
+        option.isSpecialVariant && !isConfirmedLive
+            ? PLANNER_CONFIG.SPECIAL_VARIANT_STATIC_PENALTY_MIN
+            : 0;
 
     const perceivedScore =
         midWalk * PLANNER_CONFIG.WEIGHT_WALKING +
         midWait * PLANNER_CONFIG.WEIGHT_WAITING +
         midRide * PLANNER_CONFIG.WEIGHT_RIDING +
         interchangePenalty +
+        nightDaytimePenalty +
         specialPenalty +
         extraPenalty;
 
@@ -354,9 +410,12 @@ export function applyLiveEtaToOption(option: PlannerOption, liveEta: LiveEtaStat
 export function findDirectBusOptions(
     origin: PlannerPlace,
     destination: PlannerPlace,
-    catalog: PlannerCatalogData
+    catalog: PlannerCatalogData,
+    now: Date = new Date()
 ): { options: PlannerOption[]; hasNearbyOriginStops: boolean; hasNearbyDestStops: boolean } {
     const jointSet = buildJointKmbCtbRouteSet(catalog.kmbRoutes, catalog.ctbRoutes);
+    const isAirportTrip = isAirportRelatedPlace(origin) || isAirportRelatedPlace(destination);
+    const plannedDuringDaytime = !isHongKongNightHours(now);
 
     const kmbOrigStops = findCandidateBusStops(origin.lat, origin.lng, catalog.kmbStops);
     const kmbDestStops = findCandidateBusStops(destination.lat, destination.lng, catalog.kmbStops);
@@ -408,6 +467,9 @@ export function findDirectBusOptions(
             stopsMap,
             isJoint,
         } = params;
+
+        // Exclude A* / NA* Airport Express bus routes for non-airport urban trips
+        if (isAirportRouteCode(routeCode) && !isAirportTrip) return;
 
         const boardHits: Array<{ idx: number; stop: CandidateStop }> = [];
         const alightHits: Array<{ idx: number; stop: CandidateStop }> = [];
@@ -483,7 +545,11 @@ export function findDirectBusOptions(
             rideMinHigh: rideRange.high,
             fareHkd,
             liveEta: { status: 'loading' },
-            isSpecialVariant: operator === 'KMB' && serviceType !== undefined && serviceType !== '1',
+            isNightRoute: isNightRouteCode(routeCode),
+            plannedDuringDaytime,
+            isSpecialVariant:
+                (operator === 'KMB' && serviceType !== undefined && serviceType !== '1') ||
+                isPeakSuffixRouteCode(routeCode),
         };
 
         const totals = computeTotalsAndScore(baseOption);
@@ -697,7 +763,8 @@ export function planDirectJourneys(
     origin: PlannerPlace,
     destination: PlannerPlace,
     catalog: PlannerCatalogData,
-    sortBy: PlannerSortMode = 'fastest'
+    sortBy: PlannerSortMode = 'fastest',
+    now: Date = new Date()
 ): PlannerResult {
     const directDistanceKm = haversineDistanceKm(origin.lat, origin.lng, destination.lat, destination.lng);
 
@@ -714,7 +781,7 @@ export function planDirectJourneys(
         };
     }
 
-    const busRes = findDirectBusOptions(origin, destination, catalog);
+    const busRes = findDirectBusOptions(origin, destination, catalog, now);
     const mtrRes = buildMtrOptions(origin, destination, catalog.mtrFares);
     const walkOpt = buildDirectWalkOption(origin, destination);
 

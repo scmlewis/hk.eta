@@ -64,9 +64,26 @@ export const PLANNER_CONFIG = {
     MTR_GATE_BUFFER_MIN_FAST: 1.5,
     MTR_GATE_BUFFER_MIN_SLOW: 3.0,
 
+    // ── Service-hours & airport-route filtering (Defects 1 & 2) ──────────────
+    /** HKT hour (24h, inclusive) when overnight N* bus service begins (23:00). */
+    NIGHT_SERVICE_START_HOUR: 23,
+    /** HKT hour (24h, exclusive) when overnight N* bus service ends (06:00). */
+    NIGHT_SERVICE_END_HOUR: 6,
+    /** Static perceived-minute penalty for N* / NA* overnight routes outside night hours until live ETA confirms service. */
+    NIGHT_ROUTE_DAYTIME_PENALTY_MIN: 35.0,
+    /** Static perceived-minute penalty for non-regular / peak-only variants (serviceType !== '1' or 2–3 digit *P/*S) until live ETA confirms service. */
+    SPECIAL_VARIANT_STATIC_PENALTY_MIN: 12.0,
+    /** Hong Kong International Airport reference coordinates (Airport / SkyCity / HZMB gateway). */
+    AIRPORT_COORD_LAT: 22.3155,
+    AIRPORT_COORD_LNG: 113.9356,
+    /** Radius (km) around HKIA within which A* / NA* airport express bus routes are permitted. */
+    AIRPORT_ENDPOINT_RADIUS_KM: 4.0,
+
     // ── Ranking weights (perceived minutes for "Fastest" default sort) ────────
-    /** Walking feels heavier than riding in-vehicle. */
+    /** Walking feels heavier than riding in-vehicle (applied to transit access/egress walk legs). */
     WEIGHT_WALKING: 1.8,
+    /** Direct door-to-door walk multiplier (zero waiting / boarding friction, competes fairly with short transit). */
+    WEIGHT_DIRECT_WALK: 1.05,
     /** Waiting at a stop feels heavier than riding in-vehicle. */
     WEIGHT_WAITING: 1.35,
     /** Baseline weight for in-vehicle riding time. */

@@ -516,7 +516,7 @@ export default function PlannerView() {
                         onClick={handleRefreshEtas}
                         aria-label={isTC ? '重新整理實時班次' : 'Refresh live arrival times'}
                         className="refresh-btn"
-                        style={{ width: '44px', height: '36px', borderRadius: '10px', flexShrink: 0 }}
+                        style={{ width: '44px', height: '44px', borderRadius: '11px', flexShrink: 0 }}
                     >
                         <RotateCw size={15} className={isAnyEtaFetching ? 'spin' : ''} />
                     </button>
@@ -560,7 +560,7 @@ export default function PlannerView() {
                                 setPickerQuery('');
                             }}
                             aria-label={isTC ? '關閉搜尋' : 'Close picker'}
-                            style={{ minWidth: '44px', minHeight: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 600 }}
+                            style={{ minWidth: '44px', minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', color: 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 600 }}
                         >
                             {isTC ? '取消' : 'Cancel'}
                         </button>
@@ -583,7 +583,7 @@ export default function PlannerView() {
                                 type="button"
                                 aria-label={isTC ? '清除搜尋文字' : 'Clear search query'}
                                 onClick={() => setPickerQuery('')}
-                                style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}
+                                style={{ position: 'absolute', right: '0px', top: '50%', transform: 'translateY(-50%)', width: '44px', height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}
                             >
                                 <X size={15} />
                             </button>
